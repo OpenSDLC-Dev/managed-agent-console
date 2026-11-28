@@ -260,6 +260,25 @@ describe("SessionDetailPage", () => {
       "120000",
     );
   });
+  it("labels the archive interval separately when the time of termination is unknown", async () => {
+    setTrace("closed", [
+      ev("unstamped", "session.status_terminated", { processed_at: null }),
+    ]);
+    stubFetch({
+      session: session({
+        status: "terminated",
+        archived_at: "2026-08-02T09:12:00Z",
+      }),
+    });
+    renderPage();
+    await screen.findByRole("heading", { name: "Debug run" });
+    expect(document.querySelector("[data-session-elapsed-ms]")).toBeNull();
+    expect(screen.getByText(/^Time to archive /)).toHaveAttribute(
+      "data-time-to-archive-ms",
+      "86400000",
+    );
+  });
+
   it("counts pending calls but computes the median from measured results and isolates processed confirmations", async () => {
     window.history.replaceState(
       null,

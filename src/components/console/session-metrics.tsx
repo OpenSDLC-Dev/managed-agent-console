@@ -72,6 +72,13 @@ export function SessionElapsed({
   const elapsedMs =
     (end ? Date.parse(end) : now) - Date.parse(session.created_at);
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return null;
+  if (!terminal && session.archived_at) {
+    return (
+      <span data-time-to-archive-ms={elapsedMs}>
+        Time to archive {durationLabel(elapsedMs)}
+      </span>
+    );
+  }
   return (
     <span data-session-elapsed-ms={elapsedMs}>
       Elapsed {durationLabel(elapsedMs)}

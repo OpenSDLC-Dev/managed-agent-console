@@ -54,6 +54,8 @@ export function ResourceActions({
   const [confirm, setConfirm] = useState<"archive" | "delete" | null>(null);
   const canArchive = !!onArchive && !archived;
   const canDelete = !!onDelete;
+  const canDownload = !!onDownload;
+  const canInterrupt = !!onInterrupt;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -62,7 +64,8 @@ export function ResourceActions({
         '[role="menuitem"]:not(:disabled)',
       ) ?? [],
     );
-    items[0]?.focus();
+    if (!items.includes(document.activeElement as HTMLButtonElement))
+      items[0]?.focus();
     const onDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (triggerRef.current?.contains(target)) return;
@@ -102,7 +105,16 @@ export function ResourceActions({
       document.removeEventListener("mousedown", onDown);
       menu?.removeEventListener("keydown", onKey);
     };
-  }, [menuOpen]);
+  }, [
+    menuOpen,
+    canArchive,
+    canDelete,
+    canDownload,
+    canInterrupt,
+    archivePending,
+    deletePending,
+    interruptPending,
+  ]);
 
   if (!canArchive && !canDelete && !onDownload && !onInterrupt) return null;
 
