@@ -42,6 +42,25 @@ describe("ResourceActions", () => {
     expect(onArchive).toHaveBeenCalledOnce();
   });
 
+  it("keeps keyboard navigation on available actions when a session terminates", async () => {
+    const actions = {
+      resource: "session",
+      onArchive: vi.fn(),
+      onDelete: vi.fn(),
+    };
+    const { rerender } = render(
+      <ResourceActions {...actions} onInterrupt={vi.fn()} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    await userEvent.keyboard("{End}");
+    const remove = screen.getByRole("menuitem", { name: "Delete" });
+    expect(remove).toHaveFocus();
+    rerender(<ResourceActions {...actions} />);
+    expect(remove).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(screen.getByRole("menuitem", { name: "Archive" })).toHaveFocus();
+  });
+
   it("moves keyboard focus through the menu and returns it on Escape", async () => {
     const user = userEvent.setup();
     render(
