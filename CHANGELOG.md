@@ -8,6 +8,8 @@ format. This file holds the **cycle in progress**; released cycles are filed und
 
 ### Added
 
+- Sessions show reported cost and the shared budget in the directory, Quickview and detail. The Threads inspector shows each thread's own reported cost.
+
 - Filter Sessions by creator and see the creator and reported list cost on each row. Returning from session detail restores the original filters, sort and result page.
 
 - Sessions supports exact ID lookup and batch archive or deletion. Quickview and detail display recorded activity, token totals including cache usage, and active time. The Tools inspector shows call outcomes and elapsed times.

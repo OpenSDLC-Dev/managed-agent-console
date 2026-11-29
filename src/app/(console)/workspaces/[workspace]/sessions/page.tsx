@@ -113,7 +113,7 @@ function sessionColumns(listQuery: string): Column<DirectorySession>[] {
     {
       key: "cost",
       header: <span title="Cumulative session list cost">Cost</span>,
-      cell: (s) => <SessionCost cost={s.usage?.list_cost} />,
+      cell: (s) => <SessionCost cost={s.usage?.list_cost} budget={s.budget} />,
     },
     {
       key: "creator",

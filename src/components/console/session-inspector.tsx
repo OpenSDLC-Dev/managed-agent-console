@@ -3,6 +3,7 @@
 import { latestStatus } from "@/lib/session-trace/store";
 import { useSessionTrace } from "@/lib/session-trace/use-session-trace";
 import { SessionTurnPreview } from "./session-turn-preview";
+import { SessionBudget, SessionCost } from "./session-cost";
 import { surfacePaths } from "@/lib/routes";
 import { useState, type ComponentProps } from "react";
 import Link from "@/components/shell/workspace-navigation";
@@ -230,6 +231,12 @@ export function SessionSummary({
               )}
               <Field label="Tokens">
                 <SessionTokenSummary usage={session.usage} />
+              </Field>
+              <Field label="Cost">
+                <SessionCost cost={session.usage.list_cost} />
+              </Field>
+              <Field label="Budget">
+                <SessionBudget budget={session.budget} />
               </Field>
               <Field label="Resources">
                 {session.resources.length ? (

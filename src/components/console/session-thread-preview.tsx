@@ -5,21 +5,28 @@ import Link from "@/components/shell/workspace-navigation";
 import { Archive } from "lucide-react";
 import { ConfirmIconButton } from "./archive-button";
 import { useArchiveSessionThread } from "@/lib/platform/queries";
-import type { SessionEvent, SessionThread } from "@/lib/platform/types";
+import type {
+  Session,
+  SessionEvent,
+  SessionThread,
+} from "@/lib/platform/types";
 import { tokenAttr, tokenCount } from "@/lib/utils";
 import { Field, JsonBlock } from "./detail";
 import { StatusBadge, Time } from "./bits";
 import { CopyIdButton } from "./copy-id";
 import { SessionUsageDetails } from "./session-workspace-views";
+import { SessionBudget, SessionCost } from "./session-cost";
 
 export function SessionThreadPreview({
   thread,
+  sessionBudget,
   events,
   onSelectEvent,
   parent,
   onSelectThread,
 }: {
   thread: SessionThread;
+  sessionBudget?: Session["budget"];
   events: SessionEvent[];
   onSelectEvent: (id: string) => void;
   parent?: SessionThread;
@@ -75,6 +82,12 @@ export function SessionThreadPreview({
         </Field>
         <Field label="Status">
           <StatusBadge status={thread.status} />
+        </Field>
+        <Field label="Thread cost">
+          <SessionCost cost={thread.usage?.list_cost} />
+        </Field>
+        <Field label="Session budget">
+          <SessionBudget budget={sessionBudget} />
         </Field>
         <Field label="Thread ID">
           <span className="inline-flex min-w-0 items-center gap-1">

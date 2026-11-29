@@ -129,9 +129,13 @@ export const SessionStatusSchema = z.enum([
   "terminated",
 ]);
 
-/** internal/domain/session.go:20-31 — every field non-pointer. */
+const MonetaryAmountSchema = z.object({
+  amount: z.string(),
+  currency: z.string(),
+});
+
 export const SessionUsageSchema = z.object({
-  list_cost: z.object({ amount: z.string(), currency: z.string() }).nullish(),
+  list_cost: MonetaryAmountSchema.nullish(),
   active_seconds: z.number().nonnegative().optional(),
   input_tokens: z.number(),
   output_tokens: z.number(),
@@ -242,6 +246,9 @@ export const SessionSchema = z.object({
   title: z.string(),
   metadata: z.record(z.string(), z.string()),
   usage: SessionUsageSchema,
+  budget: z
+    .object({ type: z.literal("limit"), max_list_cost: MonetaryAmountSchema })
+    .nullish(),
   // sessions.go:35-38 — float64, non-pointer; zeros in v1.
   stats: z.object({
     active_seconds: z.number(),
@@ -453,7 +460,12 @@ export const MemoryVersionSchema = z.object({
 
 /** internal/domain/event.go:109-111. */
 export const StopReasonSchema = z.object({
-  type: z.enum(["end_turn", "requires_action", "retries_exhausted"]),
+  type: z.enum([
+    "end_turn",
+    "requires_action",
+    "retries_exhausted",
+    "budget_reached",
+  ]),
   event_ids: z.array(z.string()).optional(), // only on requires_action
 });
 
@@ -537,7 +549,7 @@ export const SessionEventSchema = z.looseObject({
   iteration: z.number().int().nonnegative().optional(),
   explanation: z.string().optional(),
   outcome_evaluation_start_id: z.string().optional(),
-  usage: ModelUsageSchema.optional(),
+  usage: z.union([SessionUsageSchema, ModelUsageSchema]).optional(),
 });
 
 /** internal/api/threads.go:28-46 — a primary or child session thread. */

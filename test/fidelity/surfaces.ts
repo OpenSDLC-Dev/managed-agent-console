@@ -1280,6 +1280,32 @@ export const SURFACES: Surface[] = [
     },
   },
   {
+    id: "session-budget-quickview",
+    route: "/workspaces/default/sessions?session=sesn_research0000000000001",
+    fixture: "Reported session cost and shared cap",
+    description: "Quickview displays list cost and the session budget.",
+    setup: async (page) => {
+      await page
+        .getByRole("region", { name: "Session details" })
+        .locator("[data-budget-cents]")
+        .waitFor();
+    },
+  },
+  {
+    id: "session-budget-child",
+    route:
+      "/workspaces/default/sessions/sesn_research0000000000001?inspector=thread&thread=sthr_taskrunnerresearch0001",
+    fixture: "Parent and child with different reported costs",
+    description:
+      "The selected child shows its own cost and the shared session budget.",
+    setup: async (page) => {
+      await page
+        .getByRole("region", { name: "Thread details" })
+        .locator("[data-cost-cents]")
+        .waitFor();
+    },
+  },
+  {
     id: "deployments-list",
     route: "/workspaces/default/deployments",
     fixture: "2 deployments, scheduled active + manual paused",

@@ -6,6 +6,7 @@ import {
   StatusBadge,
 } from "@/components/console/bits";
 import { DetailSection } from "@/components/console/detail";
+import { SessionCost } from "./session-cost";
 import { PlatformError } from "@/lib/platform/http";
 import type { SessionThread } from "@/lib/platform/types";
 import { cn, tokenAttr, tokenCount } from "@/lib/utils";
@@ -36,8 +37,9 @@ export function SessionThreads({
         <table className="w-full table-fixed text-xs">
           <thead className="border-b text-left text-muted-foreground">
             <tr>
-              <th className="w-[42%] py-2 font-normal">Thread</th>
-              <th className="w-[25%] font-normal">Status</th>
+              <th className="w-1/3 py-2 font-normal">Thread</th>
+              <th className="font-normal">Status</th>
+              <th className="text-right font-normal">Cost</th>
               <th className="text-right font-normal">Tokens</th>
             </tr>
           </thead>
@@ -67,6 +69,9 @@ export function SessionThreads({
                   </td>
                   <td>
                     <StatusBadge status={thread.status} />
+                  </td>
+                  <td className="text-right">
+                    <SessionCost cost={thread.usage?.list_cost} />
                   </td>
                   <td
                     className="text-right text-muted-foreground"

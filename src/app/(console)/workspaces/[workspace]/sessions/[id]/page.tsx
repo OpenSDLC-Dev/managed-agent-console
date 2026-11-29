@@ -27,6 +27,7 @@ import {
 import { TurnContents } from "@/components/console/session-turn";
 import { groupSessionTurns } from "@/lib/session-trace/turns";
 import { SessionTimeline } from "@/components/console/session-timeline";
+import { SessionCost } from "@/components/console/session-cost";
 import { SessionThreadPreview } from "@/components/console/session-thread-preview";
 import {
   SessionWorkspacePanel,
@@ -217,6 +218,10 @@ function SessionChips({
       ))}
       <Badge variant="outline" className={cn(chip, "text-muted-foreground")}>
         <SessionTokenSummary usage={session.usage} />
+      </Badge>
+      <Badge variant="outline" className={chip}>
+        Cost{" "}
+        <SessionCost cost={session.usage.list_cost} budget={session.budget} />
       </Badge>
       {active && (
         <Badge
@@ -809,6 +814,7 @@ function SessionWorkspace({ id }: { id: string }) {
                 {inspectedThread && (
                   <SessionThreadPreview
                     thread={inspectedThread}
+                    sessionBudget={data.budget}
                     parent={parentThread}
                     onSelectThread={selectThread}
                     events={trace.events}

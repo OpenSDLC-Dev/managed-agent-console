@@ -18,6 +18,37 @@
  */
 import type { AddressInfo } from "node:net";
 
+it("retains cumulative usage on reported budget snapshots and reads the pause reason", () => {
+  const envelope = {
+    id: "sevt_reported",
+    processed_at: "2026-09-12T14:18:49Z",
+  };
+  const usage = {
+    ...fixtures.sessions[0].usage,
+    active_seconds: 7.48,
+    list_cost: { amount: "2", currency: "USD" },
+  };
+  const budget = {
+    type: "limit",
+    max_list_cost: { amount: "25", currency: "USD" },
+  };
+  expect(
+    SessionEventSchema.parse({
+      ...envelope,
+      type: "session.usage",
+      usage,
+      budget,
+    }),
+  ).toMatchObject({ usage, budget });
+  expect(
+    SessionEventSchema.parse({
+      ...envelope,
+      type: "session.status_idle",
+      stop_reason: { type: "budget_reached" },
+    }).stop_reason?.type,
+  ).toBe("budget_reached");
+});
+
 it("owned key DTO keeps owner and creator separate", () => {
   const base = {
     id: "apikey_owned",
