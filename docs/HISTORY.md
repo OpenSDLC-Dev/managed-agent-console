@@ -4,6 +4,10 @@ One entry per archived plan: what it delivered, and what **running** it proved o
 no diff records. The decisions and their rejected alternatives stay in the plan files linked here;
 a change's narrative is in [CHANGELOG.md](../CHANGELOG.md) and [docs/changelog/](./changelog/).
 
+## Plan 15 — Reported session costs and budgets
+
+The [browser regression](../test/e2e/session-cost.spec.ts) compares the directory, Quickview and detail against one session observation, then opens a child thread with a different cost and reloads its URL. The [read contract](./plan/15_session-cost-budget.md) covers missing observations and the shared scope of the budget.
+
 ## Plan 14 — Sessions list and transcript
 
 The [directory regression](../test/e2e/session-filters.spec.ts) restores a copied second page through all three detail entry points and checks creator selection against rows on different pages. The [reference comparison](./design-reference.md#sessions-directory--checked-2026-11-29) records the current columns.

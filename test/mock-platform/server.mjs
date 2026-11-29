@@ -2097,18 +2097,9 @@ const sessionCreators = [
 
 function directorySession(session) {
   const research = session.id === "sesn_research0000000000001";
-  const cents = research
-    ? "187"
-    : session.id === "sesn_gatedbash00000000001"
-      ? "0"
-      : undefined;
   return {
     ...session,
     created_by: sessionCreators[research ? 1 : 0],
-    usage: {
-      ...session.usage,
-      ...(cents && { list_cost: { amount: cents, currency: "USD" } }),
-    },
   };
 }
 
@@ -4138,6 +4129,7 @@ const server = createServer(async (req, res) => {
         // deploymentSessionIn: the deployment's name as it stands at the fire
         // (platform #678), the metadata empty.
         title: deployment.name,
+        budget: null,
         metadata: {},
         usage: {
           input_tokens: 0,
@@ -4732,6 +4724,7 @@ const server = createServer(async (req, res) => {
       status: "idle",
       title: body.title ?? "",
       metadata: body.metadata ?? {},
+      budget: null,
       usage: {
         input_tokens: 0,
         output_tokens: 0,

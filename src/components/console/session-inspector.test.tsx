@@ -157,7 +157,14 @@ it("renders pinned resources and bounded activity without inventing runtime or b
     "href",
     "/workspaces/default/sessions/" + session.id,
   );
-  expect(screen.queryByText("Cost", { exact: true })).toBeNull();
+  expect(document.querySelector("[data-cost-cents]")).toHaveAttribute(
+    "data-cost-cents",
+    "0",
+  );
+  expect(document.querySelector("[data-budget-state]")).toHaveAttribute(
+    "data-budget-state",
+    "none",
+  );
   await waitFor(() =>
     expect(document.querySelectorAll("[data-event-id]").length).toBeGreaterThan(
       0,

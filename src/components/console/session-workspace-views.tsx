@@ -14,6 +14,7 @@ import { durationLabel } from "@/lib/session-trace/timing";
 import Link from "@/components/shell/workspace-navigation";
 import { Input } from "@/components/ui/input";
 import { Field, JsonBlock } from "./detail";
+import { SessionBudget, SessionCost } from "./session-cost";
 import { IdCode, StatusBadge, Time } from "./bits";
 import { parseTools, TOOL_NAMES } from "@/lib/agent-config/toolset";
 import { tokenAttr, tokenCount } from "@/lib/utils";
@@ -66,6 +67,12 @@ export function SessionOverview({
         </Field>
         <Field label="Updated">
           <Time iso={session.updated_at} />
+        </Field>
+        <Field label="Cost">
+          <SessionCost cost={session.usage?.list_cost} />
+        </Field>
+        <Field label="Budget">
+          <SessionBudget budget={session.budget} />
         </Field>
         <Field label="Resources">
           <span data-resource-count={session.resources.length}>

@@ -1,7 +1,43 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
-import { SessionCost } from "./session-cost";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
+import {
+  SessionBudget,
+  SessionCost,
+  SessionCostWithBudget,
+} from "./session-cost";
+
+afterEach(cleanup);
+
+it("shows a shared cap beside even an unavailable total and distinguishes an unbudgeted session", () => {
+  const budget = {
+    type: "limit" as const,
+    max_list_cost: { amount: "30", currency: "USD" },
+  };
+  const { rerender, container } = render(
+    <SessionCostWithBudget cost={null} budget={budget} />,
+  );
+  expect(screen.getByTitle("Session list cost unavailable")).toBeVisible();
+  expect(container.querySelector("[data-budget-cents]")).toHaveTextContent(
+    "$0.30",
+  );
+  const cost = { amount: "0", currency: "USD" };
+  rerender(<SessionCostWithBudget cost={cost} budget={undefined} />);
+  expect(screen.getByTitle("Session budget unavailable")).toBeVisible();
+  rerender(<SessionCostWithBudget cost={cost} budget={null} />);
+  expect(container).toHaveTextContent(/^\$0\.00$/);
+  expect(
+    container.querySelector("[data-budget-state=none]"),
+  ).toBeInTheDocument();
+  rerender(<SessionCost cost={cost} />);
+  expect(container.querySelector("[data-budget-state]")).toBeNull();
+  rerender(<SessionBudget budget={null} />);
+  expect(screen.getByText("No budget")).toBeVisible();
+  rerender(<SessionBudget budget={undefined} />);
+  expect(screen.getByTitle("Session budget unavailable")).toHaveTextContent(
+    "—",
+  );
+});
 
 it("renders exact reported USD cents, including free sessions and amounts larger than a JS integer", () => {
   const { rerender } = render(

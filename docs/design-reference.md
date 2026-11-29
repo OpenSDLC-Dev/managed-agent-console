@@ -796,6 +796,8 @@ selector now shrink and long IDs wrap. Browser checks cover 360px and 390px.
 
 ## Sessions directory — checked 2026-11-29
 
+The authenticated reference displays a reported cost and cap together in the Cost column. One archived session displayed $0.14 / $0.30 in its header and Cost region and described the numerator as list cost before discounts. The self-hosted views read both values from the current session response. Thread rows use the thread's own reported amount. The thread inspector labels the inherited limit “Session budget”. [Reference detail](https://platform.claude.com/workspaces/default/sessions/sesn_01Dsszg4casRWLETpVK76p23)
+
 The authenticated [Sessions list](https://platform.claude.com/workspaces/default/sessions?status=all) places Created by before Created, Agent, Deployment and Status. Its initial value is Anyone. The picker marks the signed-in member with You and writes a stable `creator` ID to the URL. The table shows ID, Name with status, Agent, Cost, Created by, Created and Actions. Token counters remain available in Quickview and detail.
 
 The self-hosted list displays reported `usage.list_cost` in USD cents. A dash means the cost is unavailable. The Sessions breadcrumb restores the directory query, including its cursor, after an ID, name or Quickview link opens detail.
