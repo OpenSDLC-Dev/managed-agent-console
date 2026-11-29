@@ -1,10 +1,27 @@
 "use client";
 
 import { surfacePaths } from "@/lib/routes";
+import {
+  sessionDetailHref,
+  sessionListQuery,
+} from "@/lib/session-directory-navigation";
 import { Input } from "@/components/ui/input";
 import { ResourceSelectionActions } from "@/components/console/resource-selection-actions";
-import { PlatformError } from "@/lib/platform/http";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ConsoleSessionContext } from "@/components/shell/console-session";
+import { SessionCost } from "@/components/console/session-cost";
+import {
+  useSessionDirectory,
+  useSessionCreators,
+  type DirectorySession,
+} from "@/lib/platform/session-directory";
 import Link from "@/components/shell/workspace-navigation";
 import { Button } from "@/components/ui/button";
 import { SessionInspector } from "@/components/console/session-inspector";
@@ -36,79 +53,84 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CreatedFilter } from "@/components/console/created-filter";
-import {
-  useAgentOptions,
-  useDeploymentOptions,
-  useSessions,
-  useSession,
-} from "@/lib/platform/queries";
+import { useAgentOptions, useDeploymentOptions } from "@/lib/platform/queries";
 import { SURFACES, isUnimplemented } from "@/lib/platform/surfaces";
-import { SessionTokenSummary } from "@/components/console/session-metrics";
-import type { Session, SessionStatus } from "@/lib/platform/types";
+import type { SessionStatus } from "@/lib/platform/types";
 
-const COLUMNS: Column<Session>[] = [
-  {
-    key: "id",
-    header: "ID",
-    cell: (s) => (
-      <span
-        className="inline-flex items-center gap-1"
-        data-testid="id-cell"
-        data-id={s.id}
-      >
-        <Link
-          href={`${surfacePaths.sessions}/${encodeURIComponent(s.id)}`}
-          onClick={(e) => e.stopPropagation()}
-          className="hover:underline"
+function sessionColumns(listQuery: string): Column<DirectorySession>[] {
+  return [
+    {
+      key: "id",
+      header: "ID",
+      cell: (s) => (
+        <span
+          className="inline-flex items-center gap-1"
+          data-testid="id-cell"
+          data-id={s.id}
         >
-          <IdCode id={s.id} />
-        </Link>
-        <CopyIdButton id={s.id} />
-      </span>
-    ),
-  },
-  {
-    key: "title",
-    header: "Name",
-    className: "w-full",
-    cell: (s) => (
-      <span className="flex items-center gap-2">
+          <Link
+            href={sessionDetailHref(s.id, listQuery)}
+            onClick={(e) => e.stopPropagation()}
+            className="hover:underline"
+          >
+            <IdCode id={s.id} />
+          </Link>
+          <CopyIdButton id={s.id} />
+        </span>
+      ),
+    },
+    {
+      key: "title",
+      header: "Name",
+      className: "w-full",
+      cell: (s) => (
+        <span className="flex items-center gap-2">
+          <Link
+            href={sessionDetailHref(s.id, listQuery)}
+            onClick={(e) => e.stopPropagation()}
+            className="hover:underline"
+          >
+            {s.title || "Untitled"}
+          </Link>
+          <StatusBadge status={s.status} />
+          <ArchivedBadge archivedAt={s.archived_at} />
+        </span>
+      ),
+    },
+    {
+      key: "agent",
+      header: "Agent",
+      cell: (s) => (
         <Link
-          href={`${surfacePaths.sessions}/${encodeURIComponent(s.id)}`}
+          href={`${surfacePaths.agents}/${encodeURIComponent(s.agent.id)}?version=${s.agent.version}`}
           onClick={(e) => e.stopPropagation()}
-          className="hover:underline"
+          className="whitespace-nowrap rounded-md bg-secondary px-2 py-1 text-xs hover:underline"
         >
-          {s.title || "Untitled"}
+          {s.agent.name} · v{s.agent.version}
         </Link>
-        <StatusBadge status={s.status} />
-        <ArchivedBadge archivedAt={s.archived_at} />
-      </span>
-    ),
-  },
-  {
-    key: "agent",
-    header: "Agent",
-    cell: (s) => (
-      <Link
-        href={`${surfacePaths.agents}/${encodeURIComponent(s.agent.id)}?version=${s.agent.version}`}
-        onClick={(e) => e.stopPropagation()}
-        className="whitespace-nowrap rounded-md bg-secondary px-2 py-1 text-xs hover:underline"
-      >
-        {s.agent.name} · v{s.agent.version}
-      </Link>
-    ),
-  },
-  {
-    key: "tokens",
-    header: "Tokens in / out",
-    cell: (s) => <SessionTokenSummary usage={s.usage} compact />,
-  },
-  {
-    key: "created",
-    header: "Created",
-    cell: (s) => <Time iso={s.created_at} />,
-  },
-];
+      ),
+    },
+    {
+      key: "cost",
+      header: <span title="Cumulative session list cost">Cost</span>,
+      cell: (s) => <SessionCost cost={s.usage?.list_cost} />,
+    },
+    {
+      key: "creator",
+      header: "Created by",
+      cell: (s) => (
+        <span className="whitespace-nowrap" data-creator-id={s.created_by?.id}>
+          {s.created_by?.name ?? "—"}
+        </span>
+      ),
+    },
+    {
+      key: "created",
+      header: "Created",
+      cell: (s) => <Time iso={s.created_at} />,
+    },
+  ];
+}
 
 const STATUS_OPTIONS: SessionStatus[] = [
   "running",
@@ -136,6 +158,9 @@ export default function SessionsPage() {
 
 function SessionsList() {
   const filters = useListFilters();
+  const viewer = useContext(ConsoleSessionContext)?.data;
+  const creatorId = filters.params.get("creator") || "";
+  const creators = useSessionCreators();
   const lookup = useRef<HTMLInputElement>(null);
   const rawId = filters.params.get("id") ?? "";
   const id = rawId.trim();
@@ -146,11 +171,6 @@ function SessionsList() {
     const timer = setTimeout(() => setSettledId(id), 220);
     return () => clearTimeout(timer);
   }, [id, settledId]);
-  const lookupSession = useSession(
-    settledId,
-    undefined,
-    validId && id === settledId,
-  );
   const inspected = filters.params.get("session");
   const inspect = (id: string) => filters.update({ session: id });
   const closeInspector = () => filters.update({ session: null });
@@ -205,50 +225,41 @@ function SessionsList() {
     status: encodeStatuses(statuses),
     agent: agentId === "all" ? null : agentId,
     deployment: deploymentId === "all" ? null : deploymentId,
+    creator: creatorId || null,
     order: order === "desc" ? null : order,
   };
   const agentOptions = useAgentOptions();
-  const list = useSessions(
-    {
-      page,
-      deployment_id: deploymentId === "all" ? undefined : deploymentId,
-      statuses,
-      include_archived: statuses.includes("terminated") || undefined,
-      order,
-      agent_id: agentId === "all" ? undefined : agentId,
-      "created_at[gte]": created.gte,
-      "created_at[lte]": created.lte,
-    },
-    !id,
+  const list = useSessionDirectory(
+    id
+      ? { id: settledId, include_archived: true }
+      : {
+          page,
+          creator: creatorId || undefined,
+          deployment_id: deploymentId === "all" ? undefined : deploymentId,
+          statuses,
+          include_archived: statuses.includes("terminated") || undefined,
+          order,
+          agent_id: agentId === "all" ? undefined : agentId,
+          "created_at[gte]": created.gte,
+          "created_at[lte]": created.lte,
+        },
+    !id || (validId && id === settledId),
   );
-  const { data, isPlaceholderData } = list;
-  const missing =
-    lookupSession.error instanceof PlatformError &&
-    lookupSession.error.status === 404;
-  const error = id
-    ? validId && id === settledId && !missing
-      ? lookupSession.error
-      : null
-    : list.error;
-  const isPending = id
-    ? validId && (id !== settledId || lookupSession.isPending)
-    : list.isPending;
+  const { data } = list;
+  const lookupReady = !id || (validId && id === settledId);
+  const error = lookupReady ? list.error : null;
+  const isPending = (!id || validId) && (!lookupReady || list.isPending);
 
   const filtered =
     !!id ||
+    !!creatorId ||
     deploymentId !== "all" ||
     agentId !== "all" ||
     created.key !== "all" ||
     statuses.length !== 3 ||
     statuses.includes("terminated");
-  const rows = id
-    ? validId && id === settledId && lookupSession.data && !error && !missing
-      ? [lookupSession.data]
-      : []
-    : (data?.data ?? []);
-  const scopeParams = new URLSearchParams(filters.params);
-  scopeParams.delete("session");
-  const scope = scopeParams.toString();
+  const rows = lookupReady ? (data?.data ?? []) : [];
+  const scope = sessionListQuery(filters.params);
   const [selection, setSelection] = useState<{ scope: string; ids: string[] }>({
     scope,
     ids: [],
@@ -257,9 +268,9 @@ function SessionsList() {
   const ids = selection.scope === scope ? selection.ids : [];
   const selected = rows.filter((row) => ids.includes(row.id));
   const select = (ids: string[]) => setSelection({ scope, ids });
-  const stale = !id && isPlaceholderData;
+  const stale = list.isPlaceholderData;
   const inspectedIndex = rows.findIndex((row) => row.id === inspected);
-  const columns: Column<Session>[] = [
+  const columns: Column<DirectorySession>[] = [
     {
       key: "selection",
       header: (
@@ -295,7 +306,7 @@ function SessionsList() {
         />
       ),
     },
-    ...COLUMNS,
+    ...sessionColumns(scope),
     {
       key: "actions",
       header: "Actions",
@@ -326,6 +337,7 @@ function SessionsList() {
     changeFilters({
       id: null,
       deployment: null,
+      creator: null,
       agent: null,
       created: null,
       status: null,
@@ -358,6 +370,65 @@ function SessionsList() {
             );
           }}
         />
+        <div className="flex min-w-0 max-w-full items-center gap-1.5">
+          <Select
+            value={creatorId || "anyone"}
+            onValueChange={(value) =>
+              changeFilters({
+                creator: !value || value === "anyone" ? null : value,
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label="Created by filter"
+              data-value={creatorId || "anyone"}
+              size="sm"
+              className="h-8 max-w-64 rounded-lg border-transparent bg-secondary shadow-none"
+            >
+              <span
+                className="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              >
+                Created by
+              </span>
+              <SelectValue>
+                {creatorId
+                  ? (creators.data?.data.find((c) => c.id === creatorId)
+                      ?.name ?? creatorId)
+                  : "Anyone"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {creators.data?.data.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                  {c.id === viewer?.id && (
+                    <span className="text-muted-foreground">You</span>
+                  )}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {creatorId && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Clear creator selection"
+              onClick={() => changeFilters({ creator: null })}
+            >
+              ×
+            </Button>
+          )}
+          {creators.isError && (
+            <button
+              type="button"
+              className="text-xs text-destructive underline"
+              onClick={() => void creators.refetch()}
+            >
+              Retry creator options
+            </button>
+          )}
+        </div>
         <CreatedFilter
           value={created.key}
           range={created.range}
@@ -561,6 +632,7 @@ function SessionsList() {
       {inspected && (
         <SessionInspector
           id={inspected}
+          listQuery={scope}
           previous={
             inspectedIndex > 0 ? rows[inspectedIndex - 1]?.id : undefined
           }
@@ -624,8 +696,8 @@ function SessionsList() {
           />
           {!id && (
             <Pager
-              hasPrev={!isPlaceholderData && !!data?.prev_page}
-              hasNext={!isPlaceholderData && !!data?.next_page}
+              hasPrev={!stale && !!data?.prev_page}
+              hasNext={!stale && !!data?.next_page}
               onPrev={() =>
                 data?.prev_page && filters.update({ page: data.prev_page })
               }

@@ -33,17 +33,26 @@ import {
   SessionTokenSummary,
 } from "./session-metrics";
 import type { DeploymentRun } from "@/lib/platform/types";
+import { sessionDetailHref } from "@/lib/session-directory-navigation";
 import {
   DeploymentRunDetails,
   deploymentRunSessionHref,
 } from "./deployment-run-details";
 
-export function SessionInspector(
-  props: Omit<ComponentProps<typeof ResourceInspector>, "kind" | "children">,
-) {
+export function SessionInspector({
+  listQuery,
+  ...props
+}: Omit<ComponentProps<typeof ResourceInspector>, "kind" | "children"> & {
+  listQuery?: string;
+}) {
   return (
     <ResourceInspector {...props} kind="session">
-      <SessionSummary key={props.id} id={props.id} onDeleted={props.onClose} />
+      <SessionSummary
+        key={props.id}
+        id={props.id}
+        onDeleted={props.onClose}
+        listQuery={listQuery}
+      />
     </ResourceInspector>
   );
 }
@@ -94,10 +103,12 @@ export function SessionSummary({
   id,
   onDeleted,
   run,
+  listQuery,
 }: {
   id: string;
   onDeleted: () => void;
   run?: DeploymentRun;
+  listQuery?: string;
 }) {
   const query = useSession(id, 5000);
   const [api, setApi] = useState(false);
@@ -122,7 +133,7 @@ export function SessionSummary({
   const active = activeTimeLabel(session.usage?.active_seconds);
   const href = run
     ? deploymentRunSessionHref(run)
-    : `${surfacePaths.sessions}/${encodeURIComponent(session.id)}`;
+    : sessionDetailHref(session.id, listQuery);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-2 pb-4">

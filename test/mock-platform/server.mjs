@@ -2082,6 +2082,36 @@ async function serviceAccountResponse(req, url, [, id, archive]) {
   return result;
 }
 
+const sessionsDirectory =
+  "/api/console/organizations/default/workspaces/default/sessions";
+const creatorsDirectory =
+  "/api/console/organizations/default/workspaces/default/session_creators";
+const sessionCreators = [
+  { id: MOCK_ACCOUNT.id, name: MOCK_ACCOUNT.name, type: "user" },
+  {
+    id: "svac_mockresearch",
+    name: "Research service",
+    type: "service_account",
+  },
+];
+
+function directorySession(session) {
+  const research = session.id === "sesn_research0000000000001";
+  const cents = research
+    ? "187"
+    : session.id === "sesn_gatedbash00000000001"
+      ? "0"
+      : undefined;
+  return {
+    ...session,
+    created_by: sessionCreators[research ? 1 : 0],
+    usage: {
+      ...session.usage,
+      ...(cents && { list_cost: { amount: cents, currency: "USD" } }),
+    },
+  };
+}
+
 function route(req, url) {
   const path = url.pathname;
   const includeArchived = url.searchParams.get("include_archived") === "true";
@@ -2164,8 +2194,16 @@ function route(req, url) {
       refuse(404, `Environment ${envMatch[1]} not found.`)
     );
 
-  if (path === "/v1/sessions") {
+  if (path === creatorsDirectory) return { data: sessionCreators };
+  if (path === "/v1/sessions" || path === sessionsDirectory) {
     let rows = [...store.values()].map((s) => s.session);
+    if (path === sessionsDirectory) {
+      rows = rows.map(directorySession);
+      const creator = url.searchParams.get("creator");
+      if (creator) rows = rows.filter((s) => s.created_by.id === creator);
+      const id = url.searchParams.get("id")?.replace(/^session_/, "sesn_");
+      if (id) rows = rows.filter((s) => s.id === id);
+    }
     if (!includeArchived) rows = rows.filter(notArchived);
     const statuses = url.searchParams.getAll("statuses[]");
     for (const s of url.searchParams.getAll("statuses")) statuses.push(s);

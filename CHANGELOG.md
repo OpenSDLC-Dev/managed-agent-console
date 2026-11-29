@@ -8,6 +8,8 @@ format. This file holds the **cycle in progress**; released cycles are filed und
 
 ### Added
 
+- Filter Sessions by creator and see the creator and reported list cost on each row. Returning from session detail restores the original filters, sort and result page.
+
 - Sessions supports exact ID lookup and batch archive or deletion. Quickview and detail display recorded activity, token totals including cache usage, and active time. The Tools inspector shows call outcomes and elapsed times.
 
 - Browse complete conversation turns in Session Quickview and the full transcript. Tool confirmations and results stay with the originating call across later messages.

@@ -6,6 +6,8 @@ a change's narrative is in [CHANGELOG.md](../CHANGELOG.md) and [docs/changelog/]
 
 ## Plan 14 — Sessions list and transcript
 
+The [directory regression](../test/e2e/session-filters.spec.ts) restores a copied second page through all three detail entry points and checks creator selection against rows on different pages. The [reference comparison](./design-reference.md#sessions-directory--checked-2026-11-29) records the current columns.
+
 The [Sessions plan](./plan/14_sessions-parity.md) couples URL-backed pagination with the status filter. The browser fixtures reproduce omitted archived sessions and a lost cursor on reload, including an explicit all-time date filter. A result arriving after a second user message still opens under its original tool in Quickview and the full transcript. The Tools view measures call-to-result and approval intervals wherever the log supplies both timestamps. [Regression coverage](../test/e2e/session-inspector.spec.ts)
 
 ## Plan 13 — Usage navigation and select controls

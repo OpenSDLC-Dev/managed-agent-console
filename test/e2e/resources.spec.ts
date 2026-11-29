@@ -106,17 +106,17 @@ test("sessions list filters by status", async ({ page }) => {
   await expect(
     page.getByRole("cell", { name: "Survey agent frameworks" }),
   ).toBeVisible();
-  // Tokens column carries the usage counters as raw integers (harness/rules/ui-evidence.md);
-  // the rendered string is asserted once, in session-live.spec.ts. Scoped to
-  // its row, not `.first()` — the list sorts newest-first, so position is not
-  // identity.
-  const tokens = page
+  const priced = page
     .getByRole("row")
-    .filter({ hasText: "Install deps and run tests" })
-    .getByTestId("tokens-cell");
-  await expect(tokens).toHaveAttribute("data-input-tokens", "5412");
-  await expect(tokens).toHaveAttribute("data-total-input-tokens", "9712");
-  await expect(tokens).toHaveAttribute("data-output-tokens", "890");
+    .filter({ hasText: "Survey agent frameworks" });
+  await expect(priced.locator("[data-cost-cents]")).toHaveAttribute(
+    "data-cost-cents",
+    "187",
+  );
+  await expect(priced.locator("[data-creator-id]")).toHaveAttribute(
+    "data-creator-id",
+    "svac_mockresearch",
+  );
 
   await page.getByRole("combobox", { name: "Status filter" }).click();
   // Active starts with three selected states; keep only Running.

@@ -11,3 +11,5 @@ status: archived
 3. Use measured Platform data for session metadata. Cover terminal states, cache counters, active time and tools. The signed-in reference includes creator and session billing data outside the public session response.
 
 Exercise the list with both kinds of terminated sessions and two pages. Exercise the transcript with multiple turns, tool success, failure and approval, incomplete histories and a live update. Verify the merged build in local Docker and Chrome.
+
+[Follow-up #311](https://github.com/OpenSDLC-Dev/managed-agent-console/issues/311) carries directory queries through detail links and reads workspace-scoped creators and reported list costs from [Platform #1103](https://github.com/OpenSDLC-Dev/managed-agent-platform/issues/1103). Unpriced sessions display a dash.
