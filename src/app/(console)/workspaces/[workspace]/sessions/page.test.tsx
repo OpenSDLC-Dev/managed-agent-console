@@ -146,7 +146,10 @@ const json = (payload: unknown, status = 200) =>
   });
 
 function stubFetch(
-  handler: (url: URL, init?: RequestInit) => Response | undefined,
+  handler: (
+    url: URL,
+    init?: RequestInit,
+  ) => Response | Promise<Response> | undefined,
   agentsHandler: (url: URL) => Response = () => json({ data: [] }),
 ) {
   const fetchMock = vi.fn(
@@ -323,6 +326,36 @@ describe("SessionsPage", () => {
     renderPage();
     expect(await screen.findByText("Second page")).toBeVisible();
     expect(sessionUrls(fetchMock)).toHaveLength(1);
+  });
+
+  it("does not offer a detail link for a row from the preceding cursor", async () => {
+    let release!: (result: Response) => void;
+    const held = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const first = session({ id: "sesn_first", title: "Previous cursor" });
+    const second = session({ id: "sesn_second", title: "Current cursor" });
+    const requests = stubFetch((url) =>
+      url.searchParams.has("page")
+        ? held
+        : json({ data: [first], next_page: "second" }),
+    );
+    renderPage();
+    await screen.findByRole("link", { name: first.title });
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() =>
+      expect(
+        sessionUrls(requests).some(
+          (url) => url.searchParams.get("page") === "second",
+        ),
+      ).toBe(true),
+    );
+    try {
+      expect(screen.queryByRole("link", { name: first.title })).toBeNull();
+    } finally {
+      release(json({ data: [second] }));
+    }
+    await screen.findByRole("link", { name: second.title });
   });
 
   it("shows skeleton rows while the list loads", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { hashKey, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { Page } from "./http";
 import { nativeGet, ORGANIZATION } from "./native";
 import type { SessionListParams } from "./queries";
@@ -15,15 +15,9 @@ export function useSessionDirectory(
   enabled: boolean,
 ) {
   const space = tabWorkspace();
-  const { page, ...filters } = params;
-  const scope = ["sessions", "directory", space, filters];
   return useQuery<Page<DirectorySession>>({
-    queryKey: [...scope, page],
+    queryKey: ["sessions", "directory", space, params],
     enabled,
-    placeholderData: (previous, query) =>
-      query && hashKey(query.queryKey.slice(0, -1)) === hashKey(scope)
-        ? previous
-        : undefined,
     queryFn: ({ signal }) =>
       nativeGet<Page<DirectorySession>>(
         ORGANIZATION + "/workspaces/" + space + "/sessions",

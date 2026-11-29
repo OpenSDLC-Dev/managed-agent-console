@@ -7,6 +7,49 @@ test.beforeEach(async ({ request }) => {
   await request.post(MOCK + "/__reset");
 });
 
+test("a delayed second page never offers first-page detail links under the new cursor", async ({
+  page,
+}) => {
+  let requested!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    requested = resolve;
+  });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/console/organizations/default/workspaces/default/sessions?*",
+    async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has("page")) {
+        requested();
+        await held;
+      }
+      url.searchParams.set("limit", "1");
+      await route.fulfill({ response: await route.fetch({ url: url.href }) });
+    },
+  );
+  await signIn(page, "/workspaces/default/sessions?status=all&order=asc");
+  await expect(
+    page.getByRole("link", { name: "Install deps and run tests" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).click();
+  try {
+    await pending;
+    await expect(page.locator("tbody")).toHaveAttribute("aria-busy", "true");
+    await expect(page.locator("tbody").getByRole("link")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Quickview" })).toHaveCount(
+      0,
+    );
+  } finally {
+    release();
+  }
+  await expect(
+    page.getByRole("link", { name: "Survey agent frameworks" }),
+  ).toBeVisible();
+});
+
 test("Created by filters before paging and restores the selected creator, cost and cursor from detail", async ({
   page,
   request,

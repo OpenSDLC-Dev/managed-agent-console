@@ -268,7 +268,6 @@ function SessionsList() {
   const ids = selection.scope === scope ? selection.ids : [];
   const selected = rows.filter((row) => ids.includes(row.id));
   const select = (ids: string[]) => setSelection({ scope, ids });
-  const stale = list.isPlaceholderData;
   const inspectedIndex = rows.findIndex((row) => row.id === inspected);
   const columns: Column<DirectorySession>[] = [
     {
@@ -277,7 +276,7 @@ function SessionsList() {
         <input
           type="checkbox"
           aria-label="Select all rows"
-          disabled={stale || !rows.length}
+          disabled={!rows.length}
           checked={!!rows.length && selected.length === rows.length}
           ref={(el) => {
             if (el)
@@ -293,7 +292,6 @@ function SessionsList() {
         <input
           type="checkbox"
           aria-label={"Select " + s.id}
-          disabled={stale}
           checked={ids.includes(s.id)}
           onClick={(e) => e.stopPropagation()}
           onChange={(e) =>
@@ -696,8 +694,8 @@ function SessionsList() {
           />
           {!id && (
             <Pager
-              hasPrev={!stale && !!data?.prev_page}
-              hasNext={!stale && !!data?.next_page}
+              hasPrev={!!data?.prev_page}
+              hasNext={!!data?.next_page}
               onPrev={() =>
                 data?.prev_page && filters.update({ page: data.prev_page })
               }
