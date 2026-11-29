@@ -131,6 +131,7 @@ export const SessionStatusSchema = z.enum([
 
 /** internal/domain/session.go:20-31 — every field non-pointer. */
 export const SessionUsageSchema = z.object({
+  list_cost: z.object({ amount: z.string(), currency: z.string() }).nullish(),
   active_seconds: z.number().nonnegative().optional(),
   input_tokens: z.number(),
   output_tokens: z.number(),

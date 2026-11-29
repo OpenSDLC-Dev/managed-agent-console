@@ -171,20 +171,19 @@ export function useEnvironment(id: string) {
   });
 }
 
-export function useSessions(
-  params: {
-    page?: string;
-    deployment_id?: string;
-    statuses?: SessionStatus[];
-    agent_id?: string;
-    agent_version?: string;
-    order?: "asc" | "desc";
-    include_archived?: boolean;
-    "created_at[gte]"?: string;
-    "created_at[lte]"?: string;
-  },
-  enabled = true,
-) {
+export type SessionListParams = {
+  page?: string;
+  deployment_id?: string;
+  statuses?: SessionStatus[];
+  agent_id?: string;
+  agent_version?: string;
+  order?: "asc" | "desc";
+  include_archived?: boolean;
+  "created_at[gte]"?: string;
+  "created_at[lte]"?: string;
+};
+
+export function useSessions(params: SessionListParams, enabled = true) {
   return useQuery({
     queryKey: ["sessions", params],
     enabled,

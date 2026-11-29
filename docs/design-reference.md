@@ -794,6 +794,12 @@ the Deployments button at x=382. The row now scrolls within its container. The
 same inspection found the roster grid exceeding its form; its column and member
 selector now shrink and long IDs wrap. Browser checks cover 360px and 390px.
 
+## Sessions directory — checked 2026-11-29
+
+The authenticated [Sessions list](https://platform.claude.com/workspaces/default/sessions?status=all) places Created by before Created, Agent, Deployment and Status. Its initial value is Anyone. The picker marks the signed-in member with You and writes a stable `creator` ID to the URL. The table shows ID, Name with status, Agent, Cost, Created by, Created and Actions. Token counters remain available in Quickview and detail.
+
+The self-hosted list displays reported `usage.list_cost` in USD cents. A dash means the cost is unavailable. The Sessions breadcrumb restores the directory query, including its cursor, after an ID, name or Quickview link opens detail.
+
 ## Session list inspector — checked 2026-11-28
 
 The signed-in [Sessions list](https://platform.claude.com/workspaces/default/sessions?status=all) and [archived detail](https://platform.claude.com/workspaces/default/sessions/sesn_01Dsszg4casRWLETpVK76p23) were checked on 2026-11-28. All covers all four statuses including archived sessions. ID and title enter the standalone page. Quickview opens the `?session=ID` drawer with a latest-turn transcript and previous/next turn controls. The API view exposes the bounded recent-event response.

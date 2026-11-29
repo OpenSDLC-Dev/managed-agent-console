@@ -1267,8 +1267,17 @@ export const SURFACES: Surface[] = [
     id: "sessions-list",
     route: "/workspaces/default/sessions",
     fixture: "2 sessions, idle + running",
-    description:
-      "The widest table — status badges, token counts, relative times.",
+    description: "Session status, agent, list cost, creator and creation time.",
+  },
+  {
+    id: "sessions-creator-filter",
+    route: "/workspaces/default/sessions?status=all",
+    fixture: "User and service-account session creators",
+    description: "Created by choices above the Sessions directory.",
+    setup: async (page) => {
+      await page.getByRole("combobox", { name: "Created by filter" }).click();
+      await page.getByRole("option", { name: "Research service" }).waitFor();
+    },
   },
   {
     id: "deployments-list",

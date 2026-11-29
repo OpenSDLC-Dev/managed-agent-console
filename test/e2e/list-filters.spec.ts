@@ -91,7 +91,8 @@ test("created presets bound sessions and agents lists serverside", async ({
   ).toBeVisible();
   const boundedSessions = page.waitForRequest(
     (req) =>
-      req.url().includes("/api/organizations/default/proxy/v1/sessions") &&
+      new URL(req.url()).pathname ===
+        "/api/console/organizations/default/workspaces/default/sessions" &&
       req.url().includes("created_at%5Bgte%5D="),
   );
   await page.getByRole("combobox", { name: "Created filter" }).click();

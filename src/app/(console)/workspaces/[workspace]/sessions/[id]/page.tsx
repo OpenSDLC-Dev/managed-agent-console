@@ -1,6 +1,7 @@
 "use client";
 
 import { surfacePaths } from "@/lib/routes";
+import { sessionListHref } from "@/lib/session-directory-navigation";
 import {
   Fragment,
   Suspense,
@@ -488,7 +489,10 @@ function SessionWorkspace({ id }: { id: string }) {
         parent={
           deploymentBack
             ? { href: deploymentBack, label: "Deployment runs" }
-            : { href: surfacePaths.sessions, label: "Sessions" }
+            : {
+                href: sessionListHref(filters.params.get("from_sessions")),
+                label: "Sessions",
+              }
         }
         current={data.title || data.id}
       />

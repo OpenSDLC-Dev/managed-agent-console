@@ -146,7 +146,10 @@ const json = (payload: unknown, status = 200) =>
   });
 
 function stubFetch(
-  handler: (url: URL, init?: RequestInit) => Response | undefined,
+  handler: (
+    url: URL,
+    init?: RequestInit,
+  ) => Response | Promise<Response> | undefined,
   agentsHandler: (url: URL) => Response = () => json({ data: [] }),
 ) {
   const fetchMock = vi.fn(
@@ -154,6 +157,7 @@ function stubFetch(
       const url = new URL(String(input), "http://console.test");
       if (url.pathname === "/api/organizations/default/proxy/v1/deployments")
         return json({ data: [] });
+      if (url.pathname.endsWith("/session_creators")) return json({ data: [] });
       // The agent-filter options query rides along on every mount.
       if (url.pathname === "/api/organizations/default/proxy/v1/agents")
         return agentsHandler(url);
@@ -171,7 +175,9 @@ function sessionUrls(fetchMock: ReturnType<typeof stubFetch>): URL[] {
   return fetchMock.mock.calls
     .map((call) => new URL(String(call[0]), "http://console.test"))
     .filter(
-      (url) => url.pathname === "/api/organizations/default/proxy/v1/sessions",
+      (url) =>
+        url.pathname ===
+        "/api/console/organizations/default/workspaces/default/sessions",
     );
 }
 
@@ -197,12 +203,10 @@ describe("SessionsPage", () => {
     const hidden = session({ id: "sesn_direct", title: "Direct lookup" });
     const current = session({ id: "sesn_list", title: "Listed session" });
     const fetchMock = stubFetch((url) => {
-      if (url.pathname.endsWith("/sesn_direct")) return json(hidden);
-      if (url.pathname.endsWith("/sesn_absent"))
-        return json(
-          { error: { type: "not_found_error", message: "Session missing" } },
-          404,
-        );
+      if (url.searchParams.get("id") === "sesn_direct")
+        return json({ data: [hidden] });
+      if (url.searchParams.get("id") === "sesn_absent")
+        return json({ data: [] });
       return json({ data: [current] });
     });
     renderPage();
@@ -216,8 +220,10 @@ describe("SessionsPage", () => {
     fireEvent.change(lookup, { target: { value: "sesn_absent" } });
     await screen.findByText("No matching sessions");
     expect(
-      fetchMock.mock.calls.some(([url]) =>
-        String(url).endsWith("/sessions/sesn_absent"),
+      fetchMock.mock.calls.some(
+        ([url]) =>
+          new URL(String(url), "http://console.test").searchParams.get("id") ===
+          "sesn_absent",
       ),
     ).toBe(true);
   });
@@ -322,6 +328,36 @@ describe("SessionsPage", () => {
     expect(sessionUrls(fetchMock)).toHaveLength(1);
   });
 
+  it("does not offer a detail link for a row from the preceding cursor", async () => {
+    let release!: (result: Response) => void;
+    const held = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const first = session({ id: "sesn_first", title: "Previous cursor" });
+    const second = session({ id: "sesn_second", title: "Current cursor" });
+    const requests = stubFetch((url) =>
+      url.searchParams.has("page")
+        ? held
+        : json({ data: [first], next_page: "second" }),
+    );
+    renderPage();
+    await screen.findByRole("link", { name: first.title });
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() =>
+      expect(
+        sessionUrls(requests).some(
+          (url) => url.searchParams.get("page") === "second",
+        ),
+      ).toBe(true),
+    );
+    try {
+      expect(screen.queryByRole("link", { name: first.title })).toBeNull();
+    } finally {
+      release(json({ data: [second] }));
+    }
+    await screen.findByRole("link", { name: second.title });
+  });
+
   it("shows skeleton rows while the list loads", () => {
     vi.stubGlobal(
       "fetch",
@@ -404,14 +440,12 @@ describe("SessionsPage", () => {
     expect(table.getByText("idle")).toBeInTheDocument();
     expect(table.getByText("archived")).toBeInTheDocument();
     expect(table.getAllByText("Support bot · v2")).toHaveLength(2);
-    // Counters as raw integers (harness/rules/ui-evidence.md); the rendered string is asserted
-    // once, in the formatting test below.
-    const cells = table.getAllByTestId("tokens-cell");
-    expect(cells).toHaveLength(2);
-    for (const cell of cells) {
-      expect(cell).toHaveAttribute("data-input-tokens", "1234");
-      expect(cell).toHaveAttribute("data-output-tokens", "567");
-    }
+    expect(
+      table.getByRole("columnheader", { name: "Cost" }),
+    ).toBeInTheDocument();
+    expect(
+      table.getByRole("columnheader", { name: "Created by" }),
+    ).toBeInTheDocument();
 
     expect(table.getByRole("link", { name: "Nightly run" })).toHaveAttribute(
       "href",
@@ -612,11 +646,9 @@ describe("SessionsPage", () => {
     // attribute is absent rather than carrying a made-up value.
     expect(await screen.findByText("Broken usage")).toBeInTheDocument();
     expect(screen.getByText("Overflowed usage")).toBeInTheDocument();
-    const [broken, overflowed] = screen.getAllByTestId("tokens-cell");
-    expect(broken).not.toHaveAttribute("data-input-tokens");
-    expect(broken).not.toHaveAttribute("data-output-tokens");
-    expect(overflowed).toHaveAttribute("data-output-tokens", "567");
-    // Nothing renders ∞ or NaN for the overflowed counter.
+    expect(screen.getAllByTitle("Session list cost unavailable")).toHaveLength(
+      2,
+    );
     expect(document.body.textContent).not.toMatch(/∞|NaN/);
   });
   it("keeps the initial empty state when only sorting changes", async () => {

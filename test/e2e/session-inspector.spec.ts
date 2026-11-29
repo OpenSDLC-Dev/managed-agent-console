@@ -123,7 +123,13 @@ test("Session selection restores filters and history, supports API and opens the
   await page.getByRole("button", { name: "Quickview" }).click();
   await expect(panel).toHaveAttribute("data-session-id", RESEARCH);
   await panel.getByRole("link", { name: "Open", exact: true }).click();
-  await expect(page).toHaveURL("/workspaces/default/sessions/" + RESEARCH);
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/workspaces/default/sessions/" + RESEARCH &&
+      new URLSearchParams(url.searchParams.get("from_sessions") ?? "").get(
+        "id",
+      ) === RESEARCH,
+  );
 });
 
 test("inspecting a row on page two retains its cursor when selecting and closing", async ({
@@ -146,8 +152,9 @@ test("inspecting a row on page two retains its cursor when selecting and closing
   await signIn(page, "/workspaces/default/sessions");
   const nextPage = page.waitForRequest(
     (req) =>
-      new URL(req.url()).pathname.endsWith("/v1/sessions") &&
-      new URL(req.url()).searchParams.has("page"),
+      new URL(req.url()).pathname.endsWith(
+        "/api/console/organizations/default/workspaces/default/sessions",
+      ) && new URL(req.url()).searchParams.has("page"),
   );
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   const cursor = new URL((await nextPage).url()).searchParams.get("page");
@@ -155,7 +162,11 @@ test("inspecting a row on page two retains its cursor when selecting and closing
   const rows = await page.locator("tbody tr").allTextContents();
   const queries: string[] = [];
   page.on("request", (req) => {
-    if (new URL(req.url()).pathname.endsWith("/v1/sessions"))
+    if (
+      new URL(req.url()).pathname.endsWith(
+        "/api/console/organizations/default/workspaces/default/sessions",
+      )
+    )
       queries.push(new URL(req.url()).searchParams.get("page") ?? "");
   });
   await page
@@ -235,7 +246,11 @@ test("row Open enters the full session without inserting an inspector history en
     });
     if (activation === "click") await open.click();
     else await open.press("Enter");
-    await expect(page).toHaveURL("/workspaces/default/sessions/" + GATED);
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/workspaces/default/sessions/" + GATED &&
+        url.searchParams.get("from_sessions") === "order=asc",
+    );
     await page.goBack();
     await expect(page).toHaveURL("/workspaces/default/sessions?order=asc");
     await expect(
