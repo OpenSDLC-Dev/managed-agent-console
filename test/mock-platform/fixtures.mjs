@@ -314,7 +314,7 @@ export const sessions = [
     budget: null,
     metadata: {},
     usage: {
-      list_cost: { amount: "0", currency: "USD" },
+      list_cost: { amount: "0", currency: "CNY" },
       input_tokens: 5412,
       output_tokens: 890,
       cache_read_input_tokens: 3100,
@@ -341,11 +341,11 @@ export const sessions = [
     title: "Survey agent frameworks",
     budget: {
       type: "limit",
-      max_list_cost: { amount: "250", currency: "USD" },
+      max_list_cost: { amount: "250", currency: "CNY" },
     },
     metadata: {},
     usage: {
-      list_cost: { amount: "187", currency: "USD" },
+      list_cost: { amount: "187", currency: "CNY" },
       input_tokens: 120034,
       output_tokens: 15220,
       cache_read_input_tokens: 98000,
@@ -609,7 +609,7 @@ export const sessionThreads = {
       status: "running",
       usage: {
         ...structuredClone(sessions[1].usage),
-        list_cost: { amount: "145", currency: "USD" },
+        list_cost: { amount: "145", currency: "CNY" },
       },
       stats: { active_seconds: 8, duration_seconds: 12, startup_seconds: 1 },
       created_at: T2,
@@ -626,7 +626,7 @@ export const sessionThreads = {
       usage: {
         ...structuredClone(emptyUsage),
         input_tokens: 240,
-        list_cost: { amount: "29", currency: "USD" },
+        list_cost: { amount: "29", currency: "CNY" },
       },
       stats: { active_seconds: 2, duration_seconds: 4, startup_seconds: 1 },
       created_at: T2,

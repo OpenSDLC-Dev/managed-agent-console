@@ -800,7 +800,7 @@ The authenticated reference displays a reported cost and cap together in the Cos
 
 The authenticated [Sessions list](https://platform.claude.com/workspaces/default/sessions?status=all) places Created by before Created, Agent, Deployment and Status. Its initial value is Anyone. The picker marks the signed-in member with You and writes a stable `creator` ID to the URL. The table shows ID, Name with status, Agent, Cost, Created by, Created and Actions. Token counters remain available in Quickview and detail.
 
-The self-hosted list displays reported `usage.list_cost` in USD cents. A dash means the cost is unavailable. The Sessions breadcrumb restores the directory query, including its cursor, after an ID, name or Quickview link opens detail.
+The self-hosted list displays reported `usage.list_cost` in its recorded currency. New sessions use Chinese yuan and previously settled dollar amounts retain USD. A dash means the cost is unavailable. The Sessions breadcrumb restores the directory query, including its cursor, after an ID, name or Quickview link opens detail.
 
 ## Session list inspector — checked 2026-11-28
 

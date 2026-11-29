@@ -4,7 +4,7 @@ Conventions: [AGENTS.md](./AGENTS.md) · changes: [CHANGELOG.md](./CHANGELOG.md)
 
 ## Active work
 
-The [session cost and budget contract](./docs/plan/15_session-cost-budget.md) supplies the read-only fields used in the directory, Quickview, session detail and Threads. Pricing and budget execution are tracked in [Platform #432](https://github.com/OpenSDLC-Dev/managed-agent-platform/issues/432).
+The [session cost and budget contract](./docs/plan/15_session-cost-budget.md) supplies the read-only fields used in the directory, Quickview, session detail and Threads. New sessions display the Gateway’s CNY settlement. Historical USD amounts retain their currency.
 
 The [Sessions directory comparison](./docs/design-reference.md#sessions-directory--checked-2026-11-29) covers creator selection, list cost and returning to the original results from detail.
 

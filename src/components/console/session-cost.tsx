@@ -1,21 +1,27 @@
 import type { Session, SessionUsage } from "@/lib/platform/types";
 
+const yuan = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "CNY",
+  currencyDisplay: "narrowSymbol",
+});
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
 });
 
-/** Managed Agents reports USD cents as a decimal integer string. */
+/** Keep whole minor units exact even beyond JavaScript’s safe integer range. */
 function formatAmount(cost: SessionUsage["list_cost"]) {
   if (
-    cost?.currency !== "USD" ||
+    (cost?.currency !== "CNY" && cost?.currency !== "USD") ||
     typeof cost.amount !== "string" ||
     !/^(0|[1-9]\d*)$/.test(cost.amount)
   ) {
     return null;
   }
   const cents = cost.amount.padStart(3, "0");
-  return dollars
+  const formatter = cost.currency === "CNY" ? yuan : dollars;
+  return formatter
     .formatToParts(BigInt(cents.slice(0, -2)))
     .map((part) => (part.type === "fraction" ? cents.slice(-2) : part.value))
     .join("");
@@ -31,6 +37,7 @@ export function SessionBudget({ budget }: { budget: Session["budget"] }) {
     <span
       className="whitespace-nowrap tabular-nums"
       data-budget-cents={cap?.amount}
+      data-currency={cap?.currency}
       title={`Session budget: ${value}`}
     >
       {value}
