@@ -221,7 +221,7 @@ function SessionChips({
       </Badge>
       <Badge variant="outline" className={chip}>
         Cost{" "}
-        <SessionCost cost={session.usage.list_cost} budget={session.budget} />
+        <SessionCost cost={session.usage?.list_cost} budget={session.budget} />
       </Badge>
       {active && (
         <Badge

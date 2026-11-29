@@ -69,7 +69,7 @@ export function SessionOverview({
           <Time iso={session.updated_at} />
         </Field>
         <Field label="Cost">
-          <SessionCost cost={session.usage.list_cost} />
+          <SessionCost cost={session.usage?.list_cost} />
         </Field>
         <Field label="Budget">
           <SessionBudget budget={session.budget} />
