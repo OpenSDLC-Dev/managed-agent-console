@@ -27,7 +27,7 @@ import {
 import { TurnContents } from "@/components/console/session-turn";
 import { groupSessionTurns } from "@/lib/session-trace/turns";
 import { SessionTimeline } from "@/components/console/session-timeline";
-import { SessionCost } from "@/components/console/session-cost";
+import { SessionCostWithBudget } from "@/components/console/session-cost";
 import { SessionThreadPreview } from "@/components/console/session-thread-preview";
 import {
   SessionWorkspacePanel,
@@ -221,7 +221,10 @@ function SessionChips({
       </Badge>
       <Badge variant="outline" className={chip}>
         Cost{" "}
-        <SessionCost cost={session.usage?.list_cost} budget={session.budget} />
+        <SessionCostWithBudget
+          cost={session.usage?.list_cost}
+          budget={session.budget}
+        />
       </Badge>
       {active && (
         <Badge

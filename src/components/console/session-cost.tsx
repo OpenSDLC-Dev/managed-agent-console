@@ -46,34 +46,42 @@ export function SessionBudget({ budget }: { budget: Session["budget"] }) {
   );
 }
 
-export function SessionCost({
+export function SessionCost({ cost }: { cost: SessionUsage["list_cost"] }) {
+  const value = formatAmount(cost);
+  return value ? (
+    <span
+      className="whitespace-nowrap tabular-nums"
+      data-cost-cents={cost?.amount}
+      data-currency={cost?.currency}
+      title={`List cost before any discounts: ${value}`}
+    >
+      {value}
+    </span>
+  ) : (
+    <span
+      className="text-muted-foreground"
+      data-cost-state="unknown"
+      title="Session list cost unavailable"
+    >
+      —
+    </span>
+  );
+}
+
+export function SessionCostWithBudget({
   cost,
   budget,
 }: {
   cost: SessionUsage["list_cost"];
-  budget?: Session["budget"];
+  budget: Session["budget"];
 }) {
-  const value = formatAmount(cost);
   return (
-    <span className="whitespace-nowrap tabular-nums">
-      {value ? (
-        <span
-          data-cost-cents={cost?.amount}
-          data-currency={cost?.currency}
-          title={`List cost before any discounts: ${value}`}
-        >
-          {value}
-        </span>
-      ) : (
-        <span
-          className="text-muted-foreground"
-          data-cost-state="unknown"
-          title="Session list cost unavailable"
-        >
-          —
-        </span>
-      )}
-      {budget && (
+    <span
+      className="whitespace-nowrap"
+      data-budget-state={budget === null ? "none" : undefined}
+    >
+      <SessionCost cost={cost} />
+      {budget !== null && (
         <span className="text-muted-foreground">
           {" "}
           / <SessionBudget budget={budget} />

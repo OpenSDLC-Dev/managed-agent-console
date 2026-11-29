@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { ConsoleSessionContext } from "@/components/shell/console-session";
-import { SessionCost } from "@/components/console/session-cost";
+import { SessionCostWithBudget } from "@/components/console/session-cost";
 import {
   useSessionDirectory,
   useSessionCreators,
@@ -113,7 +113,9 @@ function sessionColumns(listQuery: string): Column<DirectorySession>[] {
     {
       key: "cost",
       header: <span title="Cumulative session list cost">Cost</span>,
-      cell: (s) => <SessionCost cost={s.usage?.list_cost} budget={s.budget} />,
+      cell: (s) => (
+        <SessionCostWithBudget cost={s.usage?.list_cost} budget={s.budget} />
+      ),
     },
     {
       key: "creator",
