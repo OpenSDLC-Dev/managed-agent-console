@@ -13,14 +13,12 @@ test("one session cap follows the directory, Quickview and session detail; threa
     true,
   );
   await signIn(page, sessions + "?status=all");
-  const row = page
-    .getByRole("row")
-    .filter({
-      has: page.getByRole("link", {
-        name: "Survey agent frameworks",
-        exact: true,
-      }),
-    });
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("link", {
+      name: "Survey agent frameworks",
+      exact: true,
+    }),
+  });
   await expect(row.locator("[data-cost-cents]")).toHaveAttribute(
     "data-cost-cents",
     "187",
@@ -29,14 +27,12 @@ test("one session cap follows the directory, Quickview and session detail; threa
     "data-budget-cents",
     "250",
   );
-  const free = page
-    .getByRole("row")
-    .filter({
-      has: page.getByRole("link", {
-        name: "Install deps and run tests",
-        exact: true,
-      }),
-    });
+  const free = page.getByRole("row").filter({
+    has: page.getByRole("link", {
+      name: "Install deps and run tests",
+      exact: true,
+    }),
+  });
   await expect(free.locator("[data-cost-cents]")).toHaveAttribute(
     "data-cost-cents",
     "0",
