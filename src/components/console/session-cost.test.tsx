@@ -9,6 +9,21 @@ import {
 
 afterEach(cleanup);
 
+it("renders one yuan fen for a cost and cap and retains the reported currency", () => {
+  const fen = { amount: "1", currency: "CNY" };
+  const { container } = render(
+    <SessionCostWithBudget
+      cost={fen}
+      budget={{ type: "limit", max_list_cost: fen }}
+    />,
+  );
+  expect(container).toHaveTextContent("¥0.01 / ¥0.01");
+  expect(container.querySelector("[data-budget-cents]")).toHaveAttribute(
+    "data-currency",
+    "CNY",
+  );
+});
+
 it("shows a shared cap beside even an unavailable total and distinguishes an unbudgeted session", () => {
   const budget = {
     type: "limit" as const,
@@ -39,28 +54,35 @@ it("shows a shared cap beside even an unavailable total and distinguishes an unb
   );
 });
 
-it("renders exact reported USD cents, including free sessions and amounts larger than a JS integer", () => {
-  const { rerender } = render(
-    <SessionCost cost={{ amount: "0", currency: "USD" }} />,
-  );
-  expect(screen.getByText("$0.00")).toHaveAttribute("data-cost-cents", "0");
-  rerender(
-    <SessionCost cost={{ amount: "900719925474099312", currency: "USD" }} />,
-  );
-  expect(screen.getByText("$9,007,199,254,740,993.12")).toHaveAttribute(
-    "data-currency",
-    "USD",
-  );
-  for (const cost of [
-    null,
-    undefined,
-    { amount: "-1", currency: "USD" },
-    { amount: "1.8", currency: "USD" },
-    { amount: "20", currency: "" },
-  ]) {
-    rerender(<SessionCost cost={cost} />);
+it.each([
+  ["CNY", "¥"],
+  ["USD", "$"],
+])(
+  "renders exact %s minor units for zero and large totals",
+  (currency, symbol) => {
+    const { rerender } = render(
+      <SessionCost cost={{ amount: "0", currency }} />,
+    );
+    expect(screen.getByText(`${symbol}0.00`)).toHaveAttribute(
+      "data-cost-cents",
+      "0",
+    );
+    rerender(<SessionCost cost={{ amount: "900719925474099312", currency }} />);
     expect(
-      screen.getByTitle("Session list cost unavailable"),
-    ).toHaveTextContent("—");
-  }
-});
+      screen.getByText(`${symbol}9,007,199,254,740,993.12`),
+    ).toHaveAttribute("data-currency", currency);
+    for (const cost of [
+      null,
+      undefined,
+      { amount: "-1", currency },
+      { amount: "1.8", currency },
+      { amount: "20", currency: "" },
+      { amount: "20", currency: "JPY" },
+    ]) {
+      rerender(<SessionCost cost={cost} />);
+      expect(
+        screen.getByTitle("Session list cost unavailable"),
+      ).toHaveTextContent("—");
+    }
+  },
+);
