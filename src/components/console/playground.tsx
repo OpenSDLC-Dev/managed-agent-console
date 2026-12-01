@@ -54,7 +54,7 @@ function Heading({ children }: { children?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
       <div>
-        <h1 className="text-[22px] leading-7 font-medium">Playground</h1>
+        <h1 className="console-page-title">Playground</h1>
         <p className="mt-1 text-sm leading-5 text-muted-foreground">
           Build a Messages API request, see the model’s response, and copy the
           code.
@@ -481,8 +481,11 @@ function PlaygroundForm({
           method="post"
           className="flex min-h-0 min-w-0 flex-col border-b lg:border-r lg:border-b-0"
         >
-          <div className="flex h-[50px] shrink-0 items-center justify-between gap-2 border-b px-5">
-            <h2 id="playground-request" className="text-sm font-semibold">
+          <div className="flex min-h-12.5 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-5 py-1">
+            <h2
+              id="playground-request"
+              className="text-section leading-5 font-medium"
+            >
               Build your request
             </h2>
             <PlaygroundViewSwitch

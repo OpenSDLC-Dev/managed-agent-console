@@ -67,7 +67,7 @@ function PendingTool({
     });
 
   return (
-    <li className="flex flex-wrap items-center gap-2 text-[13px]">
+    <li className="flex flex-wrap items-center gap-2 text-compact">
       {/* The transcript card shows the same call above its inline controls. */}
       {!compact && (
         <div className="w-full min-w-0 space-y-2">
@@ -97,7 +97,7 @@ function PendingTool({
             value={denyMessage}
             onChange={(e) => setDenyMessage(e.target.value)}
             placeholder="Reason (optional)"
-            className="h-7 min-w-0 flex-1 bg-background text-[13px] sm:w-56"
+            className="h-7 min-w-0 flex-1 bg-background text-compact sm:w-56"
           />
           <Button
             size="sm"

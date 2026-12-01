@@ -105,7 +105,7 @@ export function Composer({
         className="w-full resize-none rounded-sm bg-transparent text-sm placeholder:text-muted-foreground"
       />
       <div className="flex items-center justify-between pt-2">
-        <div className="text-[12px] text-destructive">
+        <div className="text-[0.75rem] text-destructive">
           {send.error instanceof Error ? send.error.message : ""}
         </div>
         <div className="flex items-center gap-2">

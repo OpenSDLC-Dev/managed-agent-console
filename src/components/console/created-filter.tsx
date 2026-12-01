@@ -131,7 +131,9 @@ function DateField({
                 "--rdp-nav_button-height": "28px",
               } as CSSProperties
             }
-            styles={{ month_caption: { fontSize: 14, fontWeight: 500 } }}
+            styles={{
+              month_caption: { fontSize: "0.875rem", fontWeight: 500 },
+            }}
           />
         </div>
       )}

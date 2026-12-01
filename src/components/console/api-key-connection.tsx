@@ -143,7 +143,7 @@ function CliCommand({
             )}
           </Button>
         </div>
-        <pre className="mt-2 whitespace-pre-wrap wrap-anywhere py-1 font-mono text-[13px] leading-5">
+        <pre className="mt-2 whitespace-pre-wrap wrap-anywhere py-1 font-mono text-compact leading-5">
           <SyntaxCode language="bash">{command}</SyntaxCode>
         </pre>
       </div>

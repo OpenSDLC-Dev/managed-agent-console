@@ -230,7 +230,7 @@ export function AdditionalToolsEditor({
                 </span>
                 <div className="min-w-0 break-all text-sm font-medium">
                   {name}
-                  <span className="block font-mono text-[13px] font-normal text-muted-foreground">
+                  <span className="block font-mono text-compact font-normal text-muted-foreground">
                     custom
                   </span>
                 </div>
@@ -304,7 +304,7 @@ export function AdditionalToolsEditor({
                       `${prefix}-schema-help-${index}` +
                       (error ? ` ${prefix}-schema-error-${index}` : "")
                     }
-                    className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none aria-invalid:border-destructive-surface"
+                    className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-compact outline-none aria-invalid:border-destructive-surface"
                   />
                   {error && (
                     <p
@@ -412,7 +412,7 @@ export function AdditionalToolsEditor({
                 : [];
               return (
                 <details key={index}>
-                  <summary className="cursor-pointer text-[13px] text-muted-foreground">
+                  <summary className="cursor-pointer text-compact text-muted-foreground">
                     Tool permissions
                   </summary>
                   <div className="space-y-3 pt-3">

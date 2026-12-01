@@ -236,9 +236,7 @@ export function ApiKeysTable({
       <header className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-serif text-[24px] font-medium leading-7">
-              API keys
-            </h1>
+            <h1 className="console-page-title">API keys</h1>
             {!loading && !error && (
               <span
                 data-visible-count={rows.length}
@@ -328,9 +326,12 @@ export function ApiKeysTable({
             )}
           </div>
           <div className="mt-8">
-            <Table className="min-w-[620px] table-fixed" aria-label="API keys">
+            <Table
+              className="min-w-[38.75rem] table-fixed"
+              aria-label="API keys"
+            >
               <colgroup>
-                <col className="w-[32%] lg:w-[272px]" />
+                <col className="w-[32%] lg:w-[17rem]" />
                 <col className="w-[25%]" />
                 <col className="w-[18%]" />
                 <col />
@@ -354,7 +355,7 @@ export function ApiKeysTable({
                         data-default-ascending={
                           !direction && field === "name" ? true : undefined
                         }
-                        className="group h-9 px-2 text-[13px] font-normal text-muted-foreground first:pl-0"
+                        className="group h-9 px-2 text-compact font-normal text-muted-foreground first:pl-0"
                       >
                         {field ? (
                           <button
@@ -424,7 +425,7 @@ export function ApiKeysTable({
                         </button>
                         <ApiKeyStatus status={key.status} hideActive />
                       </div>
-                      <p className="truncate text-[13px] text-muted-foreground">
+                      <p className="truncate text-compact text-muted-foreground">
                         {key.partial_key_hint}
                       </p>
                     </TableCell>
@@ -437,7 +438,7 @@ export function ApiKeysTable({
                           {apiKeyAccountLabel(key, session)}
                         </p>
                         {key.principal && (
-                          <p className="text-[13px] text-muted-foreground">
+                          <p className="text-compact text-muted-foreground">
                             {key.principal.type === "user_actor"
                               ? "User"
                               : "Service account"}
@@ -457,7 +458,7 @@ export function ApiKeysTable({
                           {apiKeyCreatorLabel(key, session)}
                         </p>
                         <p
-                          className="text-[13px] text-muted-foreground"
+                          className="text-compact text-muted-foreground"
                           data-created-at={key.created_at}
                         >
                           <Day iso={key.created_at} />

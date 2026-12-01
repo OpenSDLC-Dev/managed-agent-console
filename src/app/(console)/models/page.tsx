@@ -94,9 +94,9 @@ function ModelsList() {
       header: "Name",
       cell: (a) => (
         <span className="grid">
-          <span className="font-mono text-[13px]">{a.name}</span>
+          <span className="font-mono text-compact">{a.name}</span>
           {a.display_name && (
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-compact text-muted-foreground">
               {a.display_name}
             </span>
           )}

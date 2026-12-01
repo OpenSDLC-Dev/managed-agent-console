@@ -68,7 +68,7 @@ const COLUMNS: Column<Deployment>[] = [
     key: "agent",
     header: "Agent",
     cell: (row) => (
-      <span className="font-mono text-[13px]">
+      <span className="font-mono text-compact">
         {row.agent.id} · v{row.agent.version}
       </span>
     ),
@@ -78,7 +78,9 @@ const COLUMNS: Column<Deployment>[] = [
     header: "Trigger",
     cell: (row) =>
       row.schedule ? (
-        <span className="font-mono text-[13px]">{row.schedule.expression}</span>
+        <span className="font-mono text-compact">
+          {row.schedule.expression}
+        </span>
       ) : (
         "Manual"
       ),

@@ -67,9 +67,7 @@ export default async function DashboardModelPage({
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{model.providerName}</p>
-          <h1 className="my-1 font-serif text-3xl font-medium tracking-tight">
-            {model.name}
-          </h1>
+          <h1 className="console-page-title my-1">{model.name}</h1>
           <p className="text-sm text-muted-foreground">{model.description}</p>
         </div>
       </header>

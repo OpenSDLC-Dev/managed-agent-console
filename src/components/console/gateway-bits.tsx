@@ -25,7 +25,7 @@ export function ProtocolBadge({ protocol }: { protocol: GatewayProtocol }) {
   return (
     <Badge
       variant="outline"
-      className="font-mono text-[12px] font-normal"
+      className="font-mono text-[0.75rem] font-normal"
       title={PROTOCOL_LABEL[protocol]}
     >
       {protocol}

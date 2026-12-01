@@ -186,7 +186,7 @@ function ProviderForm({
                   onChange={() => choose(p, region)}
                 />
                 <span>{p.display_name}</span>
-                <span className="font-mono text-[11.5px] text-muted-foreground">
+                <span className="font-mono text-[0.71875rem] text-muted-foreground">
                   {p.protocols.join(" · ")}
                 </span>
               </label>
@@ -204,7 +204,7 @@ function ProviderForm({
                 <label
                   key={r}
                   data-region={r}
-                  className="cursor-pointer rounded-md px-2.5 py-0.5 text-[13px] has-[:checked]:bg-secondary has-[:checked]:font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                  className="cursor-pointer rounded-md px-2.5 py-0.5 text-compact has-[:checked]:bg-secondary has-[:checked]:font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
                 >
                   <input
                     type="radio"
@@ -217,7 +217,7 @@ function ProviderForm({
                 </label>
               ))}
             </span>
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-compact text-muted-foreground">
               The two sites issue different keys.
             </span>
           </fieldset>
@@ -245,10 +245,10 @@ function ProviderForm({
                   checked={entry.on}
                   onChange={(e) => set({ on: e.target.checked })}
                 />
-                <span className="text-[13px]">{PROTOCOL_LABEL[protocol]}</span>
+                <span className="text-compact">{PROTOCOL_LABEL[protocol]}</span>
                 <Input
                   aria-label={`${PROTOCOL_LABEL[protocol]} endpoint`}
-                  className="font-mono text-[13px]"
+                  className="font-mono text-compact"
                   value={entry.url}
                   placeholder={
                     published
@@ -260,7 +260,7 @@ function ProviderForm({
               </div>
             );
           })}
-          <p className="rounded-lg border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
+          <p className="rounded-lg border bg-muted/40 px-3 py-2 text-compact text-muted-foreground">
             Endpoints cannot change after creation. Plain{" "}
             <span className="font-mono">http</span> sends the vendor key
             unencrypted.
@@ -275,7 +275,7 @@ function ProviderForm({
           />
         </div>
         <details className="text-sm">
-          <summary className="cursor-pointer text-[13px]">
+          <summary className="cursor-pointer text-compact">
             Advanced: stall timeout, trace context
           </summary>
           <div className="space-y-3 pt-3">
@@ -290,7 +290,7 @@ function ProviderForm({
                 onChange={(e) => setStallMs(e.target.value)}
               />
             </div>
-            <label className="flex items-center gap-2 text-[13px]">
+            <label className="flex items-center gap-2 text-compact">
               <input
                 type="checkbox"
                 checked={trace}

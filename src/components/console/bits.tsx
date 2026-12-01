@@ -26,7 +26,7 @@ export function shortenId(id: string): string {
 /** Monospace resource id, truncated with the full value on hover. */
 export function IdCode({ id }: { id: string }) {
   return (
-    <span className="font-mono text-[13px] text-muted-foreground" title={id}>
+    <span className="font-mono text-compact text-muted-foreground" title={id}>
       {shortenId(id)}
     </span>
   );
@@ -161,7 +161,7 @@ export function ArchivedBadge({ archivedAt }: { archivedAt?: string | null }) {
 export function RequestId({ id }: { id: string }) {
   const [copied, setCopied] = useState<"ok" | "fail" | null>(null);
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+    <span className="inline-flex items-center gap-1 font-mono text-fine text-muted-foreground">
       request-id: {id}
       <button
         type="button"
@@ -205,7 +205,7 @@ export function ErrorState({ error }: { error: unknown }) {
           (error instanceof Error ? error.message : "Something went wrong")}
       </span>
       {denied && (
-        <span className="max-w-md text-center text-[13px] text-muted-foreground">
+        <span className="max-w-md text-center text-compact text-muted-foreground">
           {ROLE_NOTE}
         </span>
       )}

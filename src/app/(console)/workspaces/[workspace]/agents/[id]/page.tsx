@@ -90,7 +90,7 @@ function AgentWorkspace({ id }: { id: string }) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Bot className="size-5 shrink-0" />
-              <h1 className="min-w-0 break-words text-2xl font-semibold">
+              <h1 className="console-page-title min-w-0 break-words">
                 {agent.name}
               </h1>
               <Badge

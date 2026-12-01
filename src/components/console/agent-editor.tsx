@@ -253,7 +253,7 @@ function Section({
   return (
     <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-7 gap-y-3 border-t py-6 first:border-t-0 first:pt-0 md:grid-cols-[minmax(0,224px)_minmax(0,1fr)]">
       <div>
-        <Heading className="text-[15px] font-medium">
+        <Heading className="text-section font-medium">
           {optional ? (
             <button
               type="button"
@@ -269,7 +269,7 @@ function Section({
               {title}{" "}
               <span
                 aria-hidden
-                className="text-[13px] font-normal text-muted-foreground"
+                className="text-compact font-normal text-muted-foreground"
               >
                 (optional)
               </span>
@@ -279,7 +279,7 @@ function Section({
           )}
         </Heading>
         {(!optional || expanded) && (
-          <p className="pt-1 text-[13px] text-muted-foreground">{hint}</p>
+          <p className="pt-1 text-compact text-muted-foreground">{hint}</p>
         )}
       </div>
       <div
@@ -329,13 +329,13 @@ function CurlBlock({
       data-testid="curl-block"
       onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
     >
-      <summary className="cursor-pointer text-[13px] text-muted-foreground">
+      <summary className="cursor-pointer text-compact text-muted-foreground">
         Equivalent API request
       </summary>
       {open && (
         <>
           <div className="flex items-start justify-between gap-3 pt-2">
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-[0.75rem] text-muted-foreground">
               The same save, sent straight to the platform. Fill the
               placeholders from your deployment — the console keeps its own key
               server-side.
@@ -360,7 +360,7 @@ function CurlBlock({
               {copied ? "Copied" : "Copy"}
             </Button>
           </div>
-          <pre className="mt-2 overflow-x-auto rounded-lg border bg-card p-3 font-mono text-[12px] leading-relaxed">
+          <pre className="mt-2 overflow-x-auto rounded-lg border bg-card p-3 font-mono text-[0.75rem] leading-relaxed">
             <SyntaxCode language="bash">{command}</SyntaxCode>
           </pre>
         </>
@@ -663,7 +663,7 @@ export function AgentEditorFields({
         )}
       >
         {creationPage && (
-          <h2 className="mr-auto text-[15px] font-medium">Agent config</h2>
+          <h2 className="mr-auto text-section font-medium">Agent config</h2>
         )}
         {toolbar && <div className="mr-auto">{toolbar}</div>}
         <div
@@ -721,7 +721,7 @@ export function AgentEditorFields({
           ))}
         </div>
         {tab === "raw" && !creationPage && (
-          <div className="ml-3 flex items-center gap-1 text-[12px]">
+          <div className="ml-3 flex items-center gap-1 text-[0.75rem]">
             {(["json", "yaml"] as const).map((format) => (
               <button
                 key={format}
@@ -983,7 +983,7 @@ export function AgentEditorFields({
                                 )
                               }
                             />
-                            <span className="text-[13px] font-medium">
+                            <span className="text-compact font-medium">
                               Default for all tools
                             </span>
                           </label>
@@ -1021,10 +1021,10 @@ export function AgentEditorFields({
                                     })
                                   }
                                 />
-                                <span className="font-mono text-[13px]">
+                                <span className="font-mono text-compact">
                                   {name}
                                 </span>
-                                <span className="truncate text-[13px] text-muted-foreground">
+                                <span className="truncate text-compact text-muted-foreground">
                                   — {TOOL_DESCRIPTIONS[name]}
                                 </span>
                               </label>
@@ -1172,7 +1172,7 @@ export function AgentEditorFields({
                   </p>
                 )}
                 {skillsQuery.isSuccess && skillOptions.length === 0 && (
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-compact text-muted-foreground">
                     No skills on the platform yet.
                   </p>
                 )}
@@ -1379,7 +1379,7 @@ export function AgentEditorFields({
                 <pre
                   ref={gutter}
                   aria-hidden
-                  className="pointer-events-none absolute z-10 inset-y-px left-px w-9 overflow-hidden border-r bg-muted/40 py-3 pr-2 text-right font-mono text-[12px] leading-relaxed text-muted-foreground"
+                  className="pointer-events-none absolute z-10 inset-y-px left-px w-9 overflow-hidden border-r bg-muted/40 py-3 pr-2 text-right font-mono text-[0.75rem] leading-relaxed text-muted-foreground"
                 >
                   {raw.text
                     .split("\n")
@@ -1420,7 +1420,7 @@ export function AgentEditorFields({
                 // Hand-rolled rather than the <Input> primitive, so it carries its
                 // own copy of the one invalid rule (issue #104). Opaque, no halo.
                 className={cn(
-                  "w-full rounded-lg border bg-card p-3 font-mono text-[12px] leading-relaxed outline-none aria-invalid:border-destructive-surface",
+                  "w-full rounded-lg border bg-card p-3 font-mono text-[0.75rem] leading-relaxed outline-none aria-invalid:border-destructive-surface",
                   creationPage && "block rounded-t-none pl-12",
                 )}
               />

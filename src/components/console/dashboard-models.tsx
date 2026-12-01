@@ -241,7 +241,7 @@ export function DashboardModels() {
   return (
     <section aria-label="Models">
       <header className="mb-3 flex items-center justify-between gap-3 px-1">
-        <h2 className="text-[15px] font-semibold leading-5">Models</h2>
+        <h2 className="text-section font-semibold leading-5">Models</h2>
         <Dialog>
           <DialogTrigger className={cn(linkStyle, "text-sm leading-5")}>
             Compare models

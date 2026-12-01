@@ -106,7 +106,7 @@ function ResourceCard({
           {label}
         </Link>
       </h3>
-      <p className="mt-2 mb-3 text-xs leading-[17px] text-muted-foreground">
+      <p className="mt-2 mb-3 text-xs leading-4.25 text-muted-foreground">
         {description}
       </p>
       <Link
@@ -152,7 +152,7 @@ export default function DashboardPage() {
         <h1
           data-greeting-period={period}
           data-greeting-name={firstName}
-          className="min-w-0 pl-1 font-serif text-2xl font-medium leading-7 [overflow-wrap:anywhere]"
+          className="console-page-title min-w-0 pl-1 [overflow-wrap:anywhere]"
         >
           Good {period}
           {firstName && `, ${firstName}`}
@@ -193,7 +193,7 @@ export default function DashboardPage() {
           <section aria-labelledby="dashboard-resources">
             <h2
               id="dashboard-resources"
-              className="mb-3 pl-1 text-[15px] font-semibold leading-5"
+              className="mb-3 pl-1 text-section font-semibold leading-5"
             >
               Resources
             </h2>
@@ -205,7 +205,7 @@ export default function DashboardPage() {
           </section>
         )}
       </div>
-      <footer className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+      <footer className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-1 text-compact text-muted-foreground">
         {supportLinks.map(([label, href]) => (
           <a
             key={href}

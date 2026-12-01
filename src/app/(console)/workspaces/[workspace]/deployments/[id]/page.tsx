@@ -82,7 +82,7 @@ const RUN_COLUMNS: Column<DeploymentRun>[] = [
     cell: (run) =>
       run.session_id ? (
         <Link
-          className="font-mono text-[13px] hover:underline"
+          className="font-mono text-compact hover:underline"
           href={deploymentRunSessionHref(run)}
           onClick={(event) => event.stopPropagation()}
         >

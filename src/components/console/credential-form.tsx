@@ -315,7 +315,7 @@ export function CredentialDialog({
                       value={allowedHosts}
                       onChange={(e) => setAllowedHosts(e.target.value)}
                       rows={2}
-                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none"
+                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-compact outline-none"
                     />
                     <p className="text-xs text-muted-foreground">
                       Only these hosts can receive the credential. Enter at

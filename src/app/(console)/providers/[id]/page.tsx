@@ -93,7 +93,7 @@ export default function ProviderDetailPage({
           </Field>
           <Field label="Vendor">
             {vendor}{" "}
-            <span className="font-mono text-[13px] text-muted-foreground">
+            <span className="font-mono text-compact text-muted-foreground">
               {provider.profile}
             </span>
           </Field>
@@ -102,11 +102,11 @@ export default function ProviderDetailPage({
               {endpointEntries(provider).map((e) => (
                 <span key={e.protocol} className="flex items-center gap-2">
                   <ProtocolBadge protocol={e.protocol} />
-                  <span className="font-mono text-[13px]">{e.url}</span>
+                  <span className="font-mono text-compact">{e.url}</span>
                   {isPlainHttp(e.url) && <PlainHttpBadge />}
                 </span>
               ))}
-              <span className="text-[13px] text-muted-foreground">
+              <span className="text-compact text-muted-foreground">
                 Fixed at creation. Another host or account is another provider.
               </span>
             </div>
@@ -115,7 +115,7 @@ export default function ProviderDetailPage({
             {headers.length === 0 ? (
               <span className="text-muted-foreground">None</span>
             ) : (
-              <div className="grid gap-0.5 font-mono text-[13px]">
+              <div className="grid gap-0.5 font-mono text-compact">
                 {headers.map(([name, value]) => (
                   <span key={name}>
                     {name}: {value}

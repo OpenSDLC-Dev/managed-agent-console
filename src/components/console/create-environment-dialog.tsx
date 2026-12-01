@@ -66,7 +66,7 @@ export function CreateEnvironmentButton({
       >
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-[520px]">
           <DialogHeader>
-            <DialogTitle className="text-[22px] leading-7">
+            <DialogTitle className="text-title leading-7">
               Create environment
             </DialogTitle>
             <DialogDescription className="sr-only">
@@ -102,7 +102,7 @@ export function CreateEnvironmentButton({
                   <SelectItem value="self_hosted">Self-hosted</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-[0.75rem] text-muted-foreground">
                 This cannot be changed after creation.
               </p>
             </div>

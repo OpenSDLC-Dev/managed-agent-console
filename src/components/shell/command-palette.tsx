@@ -410,7 +410,7 @@ function SearchDialog({
                   <span
                     className={cn(
                       "ml-auto truncate text-xs text-muted-foreground",
-                      !item.external && "font-mono text-[11px]",
+                      !item.external && "font-mono text-fine",
                     )}
                   >
                     {item.detail}
@@ -501,7 +501,7 @@ export function CommandPalette({
             <span className="truncate">Search Console…</span>{" "}
             <kbd
               aria-hidden
-              className="ml-auto flex shrink-0 gap-0.5 font-mono text-[11px] [&>span]:rounded-sm [&>span]:border [&>span]:px-1 [&>span]:leading-4"
+              className="ml-auto flex shrink-0 gap-0.5 font-mono text-fine [&>span]:rounded-sm [&>span]:border [&>span]:px-1 [&>span]:leading-4"
             >
               <span>{shortcutModifier}</span> <span>K</span>
             </kbd>

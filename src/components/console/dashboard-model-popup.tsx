@@ -111,11 +111,13 @@ export function DashboardModelPopup({
           </div>
           <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-10">
             <section aria-label="Cost" className="min-w-0">
-              <h3 className="pb-2.5 text-[13px] font-medium leading-5">Cost</h3>
+              <h3 className="pb-2.5 text-compact font-medium leading-5">
+                Cost
+              </h3>
               <DashboardModelPrices model={model} layout="popup" />
             </section>
             <section aria-label="Features" className="min-w-0">
-              <h3 className="pb-2.5 text-[13px] font-medium leading-5">
+              <h3 className="pb-2.5 text-compact font-medium leading-5">
                 Features
               </h3>
               <FactRows rows={modelFeatures(model)} />

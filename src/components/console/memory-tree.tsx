@@ -132,7 +132,7 @@ function MemoryLevel({
                   : -1
               }
               className={cn(
-                "flex w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring",
+                "flex w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-compact hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring",
                 active && "bg-secondary",
               )}
               onFocus={() => focus.setPath(item.path)}

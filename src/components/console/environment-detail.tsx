@@ -59,7 +59,7 @@ export function EnvironmentDetail({
   const config = environment.config;
   const Heading = inspector ? "h2" : "h1";
   const fields =
-    "grid grid-cols-[minmax(80px,23%)_1fr] gap-x-4 gap-y-2 text-xs leading-[17px]";
+    "grid grid-cols-[minmax(80px,23%)_1fr] gap-x-4 gap-y-2 text-xs leading-4.25";
   return (
     <div
       className={
@@ -78,7 +78,7 @@ export function EnvironmentDetail({
             className={
               inspector
                 ? "min-w-0 break-words text-base font-medium leading-5"
-                : "min-w-0 break-words text-[22px] font-medium leading-7"
+                : "min-w-0 break-words text-title font-medium leading-7"
             }
           >
             {environment.name}
@@ -96,7 +96,7 @@ export function EnvironmentDetail({
           {inspector ? (
             <Link
               href={`${surfacePaths.environments}/${encodeURIComponent(id)}`}
-              className="flex h-6 items-center gap-1 rounded-md border px-2 text-[13px]"
+              className="flex h-6 items-center gap-1 rounded-md border px-2 text-compact"
             >
               Open <ArrowRight className="size-3.5" />
             </Link>
@@ -163,7 +163,7 @@ export function EnvironmentDetail({
       ) : (
         <>
           {inspector && (
-            <fieldset className="order-last flex shrink-0 justify-end gap-1 pt-3 text-[13px]">
+            <fieldset className="order-last flex shrink-0 justify-end gap-1 pt-3 text-compact">
               <legend className="sr-only">Pane view</legend>
               {["rendered", "api"].map((value) => (
                 <label key={value} className="flex items-center gap-1.5">

@@ -62,7 +62,7 @@ export function ProviderKeys({
       header: "Key",
       className: "w-full",
       cell: (k) => (
-        <span className="font-mono text-[13px]" data-last-four={k.last_four}>
+        <span className="font-mono text-compact" data-last-four={k.last_four}>
           {k.last_four ? `••••${k.last_four}` : "••••"}
         </span>
       ),
@@ -129,7 +129,7 @@ export function ProviderKeys({
       title="Keys"
       action={<AddKeyButton provider={provider} vendor={vendor} />}
     >
-      <p className="pb-3 text-[13px] text-muted-foreground">
+      <p className="pb-3 text-compact text-muted-foreground">
         Write-only. Every key here must belong to the same {vendor} account; a
         key from another account needs its own provider.
       </p>
@@ -244,7 +244,7 @@ function AddKeyDialog({
             <fieldset className="space-y-1.5">
               <legend className="pb-1 text-sm font-medium">Protocols</legend>
               {served.map((p) => (
-                <label key={p} className="flex items-center gap-2 text-[13px]">
+                <label key={p} className="flex items-center gap-2 text-compact">
                   <input
                     type="checkbox"
                     checked={protocols.includes(p)}

@@ -146,7 +146,7 @@ function TemplatePreview({
             </div>
           )}
           {(starter.note || starter.badge === "Dynamic workflow") && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-compact text-muted-foreground">
               {starter.note ??
                 "This Platform runs this template as a single agent. You can configure a coordinator roster in the agent editor."}
             </p>
@@ -299,9 +299,7 @@ export function AgentQuickstart() {
       <div className="-mx-4 -my-6 flex flex-col items-center gap-10 px-5 py-16 sm:-mx-8 sm:px-10">
         <div className="flex w-full max-w-2xl flex-col gap-7">
           <header className="text-center">
-            <h1 className="font-serif text-[22px] leading-7 font-medium">
-              What do you want to build?
-            </h1>
+            <h1 className="console-page-title">What do you want to build?</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Describe your agent, or pick a template to start from.
             </p>
@@ -356,7 +354,7 @@ export function AgentQuickstart() {
               className="flex min-h-[128px] flex-col gap-2 rounded-xl border bg-card p-3.5 text-left hover:border-muted-foreground/50 hover:bg-muted/50"
             >
               <span className="text-sm font-medium">{s.title}</span>
-              <span className="text-[13px] leading-[17px] text-muted-foreground">
+              <span className="text-compact leading-4.25 text-muted-foreground">
                 {s.description}
               </span>
               <StarterBadges starter={s} />

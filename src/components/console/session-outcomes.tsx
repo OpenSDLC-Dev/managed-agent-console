@@ -237,7 +237,7 @@ export function SessionOutcomes({
               </Badge>
             </div>
             {outcome.explanation && (
-              <p className="mt-2 whitespace-pre-wrap text-[13px] text-muted-foreground">
+              <p className="mt-2 whitespace-pre-wrap text-compact text-muted-foreground">
                 {outcome.explanation}
               </p>
             )}

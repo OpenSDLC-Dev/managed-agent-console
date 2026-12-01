@@ -87,7 +87,7 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
         tabIndex={0}
         role="group"
         aria-label={label.replace(/^Copy /, "")}
-        className="overflow-x-auto p-3 pr-10 font-mono text-[12px] leading-5"
+        className="overflow-x-auto p-3 pr-10 font-mono text-[0.75rem] leading-5"
       >
         <SyntaxCode language="bash">{code}</SyntaxCode>
       </pre>
@@ -128,13 +128,13 @@ function Step({
     <li className="flex gap-3">
       <span
         aria-hidden
-        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] text-muted-foreground"
+        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-fine text-muted-foreground"
       >
         {n}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium">{title}</p>
-        <div className="text-[13px] text-muted-foreground">{children}</div>
+        <p className="text-compact font-medium">{title}</p>
+        <div className="text-compact text-muted-foreground">{children}</div>
       </div>
     </li>
   );
@@ -169,7 +169,7 @@ export function EnvironmentKeySetup({
           <X className="size-4" />
         </Button>
       </div>
-      <p className="pt-1 text-[13px] text-muted-foreground">
+      <p className="pt-1 text-compact text-muted-foreground">
         These instructions set up a CLI worker on a host you run.
       </p>
 
@@ -182,8 +182,8 @@ export function EnvironmentKeySetup({
         <Step n={2} title="Export the key and this platform's URL">
           The key authorizes the worker to poll for work; the base URL is what
           points it at this platform rather than a hosted one. Substitute the{" "}
-          <code className="font-mono text-[12px]">PLATFORM_BASE_URL</code> this
-          worker can reach.
+          <code className="font-mono text-[0.75rem]">PLATFORM_BASE_URL</code>{" "}
+          this worker can reach.
           <CodeBlock
             label="Copy the environment variables"
             code={`export ANTHROPIC_ENVIRONMENT_KEY='sk-map-env01-…'
@@ -206,9 +206,9 @@ curl -fsSL "https://github.com/anthropics/anthropic-cli/releases/download/v\${VE
         </Step>
 
         <Step n={4} title="Run the worker">
-          <code className="font-mono text-[12px]">ant beta:worker</code> has a
-          built-in polling loop, started with the{" "}
-          <code className="font-mono text-[12px]">poll</code> command.
+          <code className="font-mono text-[0.75rem]">ant beta:worker</code> has
+          a built-in polling loop, started with the{" "}
+          <code className="font-mono text-[0.75rem]">poll</code> command.
           <CodeBlock
             label="Copy the worker command"
             code={`ant beta:worker poll \\

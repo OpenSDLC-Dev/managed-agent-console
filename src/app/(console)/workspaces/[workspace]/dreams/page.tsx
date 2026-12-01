@@ -68,7 +68,7 @@ const COLUMNS: Column<Dream>[] = [
     header: "Input store",
     className: "w-full",
     cell: (row) => (
-      <span className="font-mono text-[13px]">
+      <span className="font-mono text-compact">
         {memoryStoreInput(row)?.memory_store_id ?? "—"}
       </span>
     ),

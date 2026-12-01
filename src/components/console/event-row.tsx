@@ -26,7 +26,7 @@ function TypeBadge({ type }: { type: string }) {
     <Badge
       variant="outline"
       className={cn(
-        "shrink-0 font-mono text-[11px] font-normal",
+        "shrink-0 font-mono text-fine font-normal",
         domain === "agent" && "bg-secondary",
         domain === "session" && "text-muted-foreground",
         domain === "span" && "border-dashed text-muted-foreground",
@@ -46,7 +46,7 @@ function MetaColumn({
 }) {
   if (!offset && durationMs === undefined) return null;
   return (
-    <div className="shrink-0 self-start text-right text-[12px] tabular-nums text-muted-foreground">
+    <div className="shrink-0 self-start text-right text-[0.75rem] tabular-nums text-muted-foreground">
       {durationMs !== undefined && (
         <span title="model request duration" data-duration-ms={durationMs}>
           {durationLabel(durationMs)}
@@ -108,7 +108,7 @@ export function TranscriptRow({
         selected && "bg-secondary/60",
       )}
     >
-      <div className="w-36 shrink-0 text-[12px] text-muted-foreground">
+      <div className="w-36 shrink-0 text-[0.75rem] text-muted-foreground">
         <Time iso={event.processed_at} />
       </div>
       <div className="w-52 shrink-0">
@@ -117,10 +117,10 @@ export function TranscriptRow({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <span
           className={cn(
-            "truncate text-[13px]",
+            "truncate text-compact",
             event.type === "agent.thinking" && "italic text-muted-foreground",
             !isKnownEventType(event.type) &&
-              "font-mono text-[12px] text-muted-foreground",
+              "font-mono text-[0.75rem] text-muted-foreground",
           )}
           data-testid={
             isKnownEventType(event.type) ? undefined : "unknown-event-payload"
@@ -131,7 +131,7 @@ export function TranscriptRow({
         {event.session_thread_id && (
           <Badge
             variant="outline"
-            className="shrink-0 font-mono text-[11px] font-normal text-muted-foreground"
+            className="shrink-0 font-mono text-fine font-normal text-muted-foreground"
             title={event.session_thread_id}
           >
             {event.agent_name ?? event.session_thread_id}
@@ -185,7 +185,7 @@ export function StreamingPreview({
             Thinking…
           </p>
         ) : (
-          <p className="whitespace-pre-wrap break-words">
+          <p className="transcript-prose whitespace-pre-wrap">
             {preview.parts.join("")}
             <span aria-hidden="true" className="animate-pulse">
               ▍
@@ -364,6 +364,7 @@ export function TranscriptCard({
               key={index}
               className={cn(
                 "block whitespace-pre-wrap break-words",
+                !tool && block.type === "text" && "transcript-prose",
                 tool && "rounded-md bg-secondary p-2 font-mono text-xs",
                 event.is_error === true && "bg-destructive/10 text-destructive",
               )}
@@ -375,7 +376,10 @@ export function TranscriptCard({
           ))}
           {!content?.length && !toolUse && input === undefined && (
             <span
-              className="block whitespace-pre-wrap break-words"
+              className={cn(
+                "block whitespace-pre-wrap break-words",
+                !tool && "transcript-prose",
+              )}
               data-testid={
                 isKnownEventType(event.type)
                   ? undefined
@@ -404,12 +408,12 @@ export function DebugRow({ event }: { event: SessionEvent }) {
       data-event-type={event.type}
     >
       <div className="flex items-center gap-3">
-        <div className="w-36 shrink-0 text-[12px] text-muted-foreground">
+        <div className="w-36 shrink-0 text-[0.75rem] text-muted-foreground">
           <Time iso={event.processed_at} />
         </div>
         <TypeBadge type={event.type} />
       </div>
-      <pre className="mt-1.5 overflow-x-auto rounded-md border bg-card p-2 font-mono text-[12px] leading-relaxed">
+      <pre className="mt-1.5 overflow-x-auto rounded-md border bg-card p-2 font-mono text-[0.75rem] leading-relaxed">
         <SyntaxCode language="json">
           {JSON.stringify(event, null, 2)}
         </SyntaxCode>
@@ -473,7 +477,7 @@ export function EventDetailPanel({
     >
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <TypeBadge type={event.type} />
-        <span className="whitespace-nowrap text-[12px] text-muted-foreground">
+        <span className="whitespace-nowrap text-[0.75rem] text-muted-foreground">
           <Time iso={event.processed_at} />
         </span>
         <MetaColumn offset={offset} durationMs={durationMs} />
@@ -501,19 +505,19 @@ export function EventDetailPanel({
         </Badge>
       )}
       {event.name !== undefined && (
-        <p className="pb-2 font-mono text-[13px]">{String(event.name)}</p>
+        <p className="pb-2 font-mono text-compact">{String(event.name)}</p>
       )}
       {content?.map((block, index) =>
         block.type === "text" ? (
           <pre
             key={index}
-            className="mb-2 whitespace-pre-wrap rounded-md border bg-background p-2.5 font-sans text-[13px]"
+            className="mb-2 whitespace-pre-wrap rounded-md border bg-background p-2.5 font-sans text-compact"
           >
             {block.text ?? ""}
           </pre>
         ) : (
           <div key={index} className="mb-2">
-            <p className="pb-1 text-[12px] text-muted-foreground">
+            <p className="pb-1 text-[0.75rem] text-muted-foreground">
               [{block.type}]
             </p>
             <JsonBlock value={block} />
@@ -522,20 +526,20 @@ export function EventDetailPanel({
       )}
       {event.input !== undefined && (
         <section className="pb-2">
-          <h3 className="pb-1 text-[12px] font-medium text-muted-foreground">
+          <h3 className="pb-1 text-[0.75rem] font-medium text-muted-foreground">
             Input
           </h3>
           <JsonBlock value={event.input} />
         </section>
       )}
       {tokens && (
-        <p className="pb-2 text-[13px] text-muted-foreground">{tokens}</p>
+        <p className="pb-2 text-compact text-muted-foreground">{tokens}</p>
       )}
       {!content && event.input === undefined && !tokens && summary && (
-        <p className="pb-2 text-[13px]">{summary}</p>
+        <p className="pb-2 text-compact">{summary}</p>
       )}
       <details>
-        <summary className="cursor-pointer text-[12px] text-muted-foreground">
+        <summary className="cursor-pointer text-[0.75rem] text-muted-foreground">
           Raw event
         </summary>
         <div className="pt-1.5">
@@ -550,7 +554,7 @@ export function EventDetailPanel({
 export function IdleBand({ ms }: { ms: number }) {
   return (
     <div
-      className="flex items-center justify-center gap-2 border-b py-1.5 text-[12px] text-muted-foreground last:border-b-0"
+      className="flex items-center justify-center gap-2 border-b py-1.5 text-[0.75rem] text-muted-foreground last:border-b-0"
       data-testid="idle-band"
       data-idle-ms={ms}
     >

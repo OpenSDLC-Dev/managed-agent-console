@@ -186,7 +186,7 @@ function AccountKeys({
         ) : !keys ? (
           <ListSkeleton rows={1} />
         ) : keys.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-compact text-muted-foreground">
             No API keys for this service account yet.
           </p>
         ) : (
@@ -196,7 +196,7 @@ function AccountKeys({
                 <Link
                   href={`${surfacePaths["api-keys"]}?key=${encodeURIComponent(key.id)}`}
                   prefetch={false}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded py-2 text-[13px] hover:bg-muted/50"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded py-2 text-compact hover:bg-muted/50"
                 >
                   <span className="min-w-0 break-all font-medium">
                     {apiKeyDisplayName(key)}{" "}
@@ -489,7 +489,7 @@ function AccountOverview({
               `${surfacePaths["service-accounts"]}/${encodeURIComponent(account.id)}` +
               (suffix < 0 ? "" : listHref.slice(suffix))
             }
-            className="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[13px] hover:bg-muted"
+            className="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-compact hover:bg-muted"
           >
             Open <ArrowUpRight className="size-3.5" />
           </Link>
@@ -510,7 +510,7 @@ function AccountOverview({
       </div>
       <section aria-label="Description" className="pt-6">
         <h2 className="text-sm font-medium">Description</h2>
-        <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] text-muted-foreground">
+        <p className="mt-1.5 whitespace-pre-wrap break-words text-compact text-muted-foreground">
           {account.description || "No description."}
         </p>
       </section>
@@ -594,7 +594,7 @@ function AccountPage({ account }: { account: ServiceAccount }) {
           <h1
             ref={title}
             tabIndex={-1}
-            className="break-all font-serif text-2xl font-medium leading-7"
+            className="console-page-title break-all"
           >
             {account.name}
           </h1>

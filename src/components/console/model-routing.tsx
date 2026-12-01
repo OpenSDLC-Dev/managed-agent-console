@@ -70,7 +70,10 @@ export function RoutesTo({
   deployments: GatewayDeployment[] | undefined;
 }) {
   return (
-    <span className="grid text-[13px]" data-tiers={tiers(alias.targets).length}>
+    <span
+      className="grid text-compact"
+      data-tiers={tiers(alias.targets).length}
+    >
       {tiers(alias.targets).map((tier, i) => (
         <span key={tier.priority}>
           {i > 0 && <span className="text-muted-foreground">then </span>}
@@ -114,7 +117,7 @@ export function RoutingTiers({
         >
           <div className="flex items-baseline justify-between pb-1.5">
             <span className="text-sm font-medium">{tierLabel(i)}</span>
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-compact text-muted-foreground">
               priority {tier.priority}
             </span>
           </div>
@@ -131,11 +134,11 @@ export function RoutingTiers({
                 className="grid grid-cols-[minmax(0,1fr)_54px] items-center gap-2 py-1"
               >
                 <div className="min-w-0">
-                  <span className="font-mono text-[13px]">
+                  <span className="font-mono text-compact">
                     {deployment?.upstream_model ?? t.deployment_id}
                   </span>
                   {provider && (
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-compact text-muted-foreground">
                       {" "}
                       on {provider.name}
                     </span>
@@ -156,7 +159,7 @@ export function RoutingTiers({
                   </div>
                 </div>
                 <span
-                  className="text-right text-[13px] tabular-nums"
+                  className="text-right text-compact tabular-nums"
                   data-share={t.share}
                 >
                   {percent(t.share)}

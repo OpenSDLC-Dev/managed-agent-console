@@ -279,7 +279,7 @@ export function ApiKeyDetails({
         </div>
         <div className="px-4 pt-2 pb-6">
           <div className="flex items-start justify-between gap-3">
-            <DialogTitle className="flex min-w-0 items-start gap-2 text-[15px] leading-5">
+            <DialogTitle className="flex min-w-0 items-start gap-2 text-section leading-5">
               <KeyRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span className="break-all">{apiKeyDisplayName(apiKey)}</span>
             </DialogTitle>

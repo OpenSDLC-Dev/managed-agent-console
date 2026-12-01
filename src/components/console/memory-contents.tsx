@@ -154,7 +154,7 @@ function MemoryContent({
                 disabled={update.isPending || archived}
                 onClick={save}
               >
-                Save <kbd className="text-[10px] opacity-80">Ctrl ↵</kbd>
+                Save <kbd className="text-[0.625rem] opacity-80">Ctrl ↵</kbd>
               </Button>
             </>
           ) : (
@@ -297,7 +297,7 @@ function MemoryContent({
                 >
                   <Copy className="size-3.5" />
                 </Button>
-                <pre className="whitespace-pre-wrap break-words font-mono text-[13px]">
+                <pre className="whitespace-pre-wrap break-words font-mono text-compact">
                   {memory.content ?? ""}
                 </pre>
               </div>

@@ -66,7 +66,7 @@ function ResourceCard<T extends { id: string }>({
       className="flex min-w-0 flex-col gap-4 rounded-xl bg-muted/70 p-4 dark:bg-[#202020]"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-[15px] leading-5 font-medium">
+        <h2 className="flex items-center gap-2 text-section leading-5 font-medium">
           {label}
           {data && !error && <ResourceCount kind={kind} first={data} />}
         </h2>
@@ -99,7 +99,7 @@ function ResourceCard<T extends { id: string }>({
                 <span className="truncate text-sm leading-5">
                   {name(record)}
                 </span>
-                <span className="truncate text-[13px] leading-[17px] text-muted-foreground">
+                <span className="truncate text-compact leading-4.25 text-muted-foreground">
                   {detail(record)}
                 </span>
               </Link>
@@ -109,7 +109,7 @@ function ResourceCard<T extends { id: string }>({
       ) : (
         <div className="flex grow flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
           <p className="text-sm font-medium">No {kind} yet</p>
-          <p className="max-w-[480px] text-[13px] leading-[17px]">
+          <p className="max-w-[480px] text-compact leading-4.25">
             {kind === "files"
               ? "Upload a file once and reference it across requests."
               : "Create a skill to give agents reusable instructions."}
@@ -133,9 +133,7 @@ export function ResourcesOverview() {
     <div data-resource-overview="" className="-mx-4 sm:-mx-8">
       <div className="mx-auto w-full max-w-[1600px] px-6">
         <header className="mb-9 grid gap-y-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
-          <h1 className="font-serif text-[22px] leading-7 font-medium">
-            Resources
-          </h1>
+          <h1 className="console-page-title">Resources</h1>
           <p className="text-sm leading-5 text-muted-foreground md:col-span-2 md:row-start-2">
             The files, skills, and other resources set up in this workspace.
           </p>

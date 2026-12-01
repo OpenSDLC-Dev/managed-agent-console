@@ -110,14 +110,14 @@ export function CostChart({
     ].join(", ");
   return (
     <figure className="mb-4 rounded-lg border bg-card px-3.5 pt-3 pb-1.5">
-      <figcaption className="pb-1 text-[13px] font-medium">
+      <figcaption className="pb-1 text-section leading-5 font-medium">
         Cost per day
       </figcaption>
       <div
         className="relative mt-2 mb-7 ml-10"
         onMouseLeave={() => setHoveredDay(undefined)}
       >
-        <div className="relative h-64">
+        <div className="@container relative h-64">
           {/* Recessive grid: hairlines and muted labels behind the bars. */}
           {ticks.map((t) => (
             <div
@@ -126,7 +126,7 @@ export function CostChart({
               style={{ bottom: `${(t / top) * 100}%` }}
               aria-hidden
             >
-              <span className="absolute -top-2 -left-10 w-8 text-right text-[11px] text-muted-foreground tabular-nums">
+              <span className="absolute -top-2 -left-10 w-8 text-right text-fine text-muted-foreground tabular-nums">
                 {t.toFixed(decimals)}
               </span>
             </div>
@@ -192,7 +192,14 @@ export function CostChart({
                 </div>
                 {i % every === 0 && (
                   <span
-                    className="absolute -bottom-[20px] left-1/2 -translate-x-1/2 text-[11px] whitespace-nowrap text-muted-foreground"
+                    className={cn(
+                      "absolute -bottom-5 left-1/2 -translate-x-1/2 text-fine whitespace-nowrap text-muted-foreground",
+                      i > 0 &&
+                        i + every < days.length &&
+                        (i % (2 * every) === 0
+                          ? "hidden @min-[10rem]:block"
+                          : "hidden @min-[16rem]:block"),
+                    )}
                     aria-hidden
                     data-axis-day={d.day}
                   >
@@ -209,7 +216,7 @@ export function CostChart({
             ref={tooltipRef}
             role="tooltip"
             onMouseEnter={() => setHoveredDay(day.day)}
-            className="absolute top-0 z-10 w-max max-w-[min(100%,20rem)] rounded-lg border bg-popover p-2 text-[13px] leading-4 text-popover-foreground shadow-lg tabular-nums data-below:relative data-below:mt-7"
+            className="absolute top-0 z-10 w-max max-w-[min(100%,20rem)] rounded-lg border bg-popover p-2 text-compact leading-4 text-popover-foreground shadow-lg tabular-nums data-below:relative data-below:mt-7"
           >
             <time
               dateTime={day.day}

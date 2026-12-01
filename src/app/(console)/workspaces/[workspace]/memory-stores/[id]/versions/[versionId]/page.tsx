@@ -105,7 +105,7 @@ function MemoryVersionDetail({
               : `${version.content_size_bytes.toLocaleString()} bytes`}
           </Field>
           <Field label="SHA-256">
-            <span className="break-all font-mono text-[12px]">
+            <span className="break-all font-mono text-[0.75rem]">
               {version.content_sha256 ?? "—"}
             </span>
           </Field>
@@ -122,7 +122,7 @@ function MemoryVersionDetail({
         </FieldList>
       </DetailSection>
       <DetailSection title="Content" testId="memory-version-content">
-        <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg border bg-card p-4 font-mono text-[13px] leading-relaxed">
+        <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg border bg-card p-4 font-mono text-compact leading-relaxed">
           {version.content ??
             (version.redacted_at
               ? "Redacted"
