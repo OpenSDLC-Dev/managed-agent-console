@@ -193,15 +193,12 @@ export function CostChart({
                 {i % every === 0 && (
                   <span
                     className={cn(
-                      "absolute -bottom-5 text-fine whitespace-nowrap text-muted-foreground",
-                      i === 0
-                        ? "left-0"
-                        : i + every >= days.length
-                          ? "right-0"
-                          : "left-1/2 hidden -translate-x-1/2",
-                      i % (2 * every) === 0
-                        ? "@min-[10rem]:block"
-                        : "@min-[16rem]:block",
+                      "absolute -bottom-5 left-1/2 -translate-x-1/2 text-fine whitespace-nowrap text-muted-foreground",
+                      i > 0 &&
+                        i + every < days.length &&
+                        (i % (2 * every) === 0
+                          ? "hidden @min-[10rem]:block"
+                          : "hidden @min-[16rem]:block"),
                     )}
                     aria-hidden
                     data-axis-day={d.day}

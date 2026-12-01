@@ -55,6 +55,16 @@ test("Usage keeps its type hierarchy at the browser's preferred font size", asyn
     ).toBeLessThanOrEqual(0);
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+  // On the first day of a month a single date spans the entire plot.
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  await page.goto("/usage?range=mtd");
+  const day = page
+    .getByRole("list", { name: "Cost per day" })
+    .getByRole("listitem");
+  await expect(day).toHaveCount(1);
+  const lane = (await day.boundingBox())!;
+  const date = (await day.locator("[data-axis-day]").boundingBox())!;
+  expect(date.x + date.width / 2).toBeCloseTo(lane.x + lane.width / 2, 0);
 });
 
 test("Sessions and Playground share the page title; the code mirror matches the editor", async ({
