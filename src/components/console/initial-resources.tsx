@@ -270,7 +270,7 @@ export function InitialResources({
                 </Label>
                 <textarea
                   rows={3}
-                  className="min-h-[76px] w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[76px] w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none"
                   id={`memory-instructions-${index}`}
                   value={resource.instructions ?? ""}
                   onChange={(e) =>

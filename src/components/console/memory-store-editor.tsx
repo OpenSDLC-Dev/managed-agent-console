@@ -149,7 +149,7 @@ export function MemoryStoreEditor({
           <Label htmlFor="memory-store-metadata">Metadata (JSON object)</Label>
           <textarea
             id="memory-store-metadata"
-            className="min-h-36 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+            className="min-h-36 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none"
             value={form.metadata}
             onChange={(event) =>
               setForm((current) => ({

@@ -304,7 +304,7 @@ export function AdditionalToolsEditor({
                       `${prefix}-schema-help-${index}` +
                       (error ? ` ${prefix}-schema-error-${index}` : "")
                     }
-                    className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none focus-visible:border-ring aria-invalid:border-destructive-surface"
+                    className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none aria-invalid:border-destructive-surface"
                   />
                   {error && (
                     <p

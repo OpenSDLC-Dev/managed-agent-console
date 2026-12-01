@@ -155,7 +155,7 @@ export function PlaygroundCode({
         autoCorrect="off"
         wrap="off"
         rows={Math.min(30, Math.max(10, snippet.split("\n").length))}
-        className="min-h-44 w-full resize-y rounded-lg border border-transparent bg-muted/40 p-3 font-mono text-xs leading-5 focus-visible:outline-2 focus-visible:outline-ring"
+        className="min-h-44 w-full resize-y rounded-lg border border-transparent bg-muted/40 p-3 font-mono text-xs leading-5"
         value={snippet}
         onValueChange={onChange}
         disabled={running}

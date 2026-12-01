@@ -291,7 +291,7 @@ function Directory() {
               placeholder="Search service accounts"
               value={query}
               onChange={(event) => changeQuery(event.target.value)}
-              className="h-7 border-transparent bg-muted pr-8 pl-9 text-sm focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500/20 dark:bg-muted dark:focus-visible:border-blue-400"
+              className="h-7 border-transparent bg-muted pr-8 pl-9 text-sm dark:bg-muted"
             />
             {query && (
               <button

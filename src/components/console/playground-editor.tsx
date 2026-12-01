@@ -65,7 +65,7 @@ export function newDraft(): PlaygroundDraft {
 }
 
 const field =
-  "block min-h-9 w-full resize-none rounded-lg border border-transparent bg-muted/70 px-3 py-2 text-sm leading-5 field-sizing-content placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  "block min-h-9 w-full resize-none rounded-lg border border-transparent bg-muted/70 px-3 py-2 text-sm leading-5 field-sizing-content placeholder:text-muted-foreground";
 
 function ContentField({
   id,
@@ -135,7 +135,7 @@ function ContentField({
           aria-label={label}
           readOnly
           rows={3}
-          className="max-h-40 w-full rounded-lg bg-muted/70 px-3 py-2 font-mono text-xs focus-visible:outline-2 focus-visible:outline-ring"
+          className="max-h-40 w-full rounded-lg bg-muted/70 px-3 py-2 font-mono text-xs"
           value={JSON.stringify(content, null, 2)}
         />
       )}

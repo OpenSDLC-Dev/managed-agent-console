@@ -279,7 +279,7 @@ export function ApiKeysTable({
                 placeholder="Search keys"
                 value={filters.query}
                 onChange={(event) => setFilter("query", event.target.value)}
-                className="h-7 border-transparent bg-muted pl-9 shadow-none focus-visible:border-ring dark:bg-muted"
+                className="h-7 border-transparent bg-muted pl-9 shadow-none dark:bg-muted"
               />
             </div>
             <KeyFilter

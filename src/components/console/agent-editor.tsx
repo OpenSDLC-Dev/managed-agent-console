@@ -872,7 +872,7 @@ export function AgentEditorFields({
                 </Label>
                 <textarea
                   rows={2}
-                  className="block w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring"
+                  className="block w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none"
                   id="agent-description"
                   placeholder={
                     creationPage
@@ -903,7 +903,7 @@ export function AgentEditorFields({
                   value={form.system}
                   onChange={(e) => set("system", e.target.value)}
                   rows={3}
-                  className="block w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring"
+                  className="block w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none"
                 />
               </div>
             </Section>
@@ -1420,7 +1420,7 @@ export function AgentEditorFields({
                 // Hand-rolled rather than the <Input> primitive, so it carries its
                 // own copy of the one invalid rule (issue #104). Opaque, no halo.
                 className={cn(
-                  "w-full rounded-lg border bg-card p-3 font-mono text-[12px] leading-relaxed outline-none focus-visible:border-ring aria-invalid:border-destructive-surface",
+                  "w-full rounded-lg border bg-card p-3 font-mono text-[12px] leading-relaxed outline-none aria-invalid:border-destructive-surface",
                   creationPage && "block rounded-t-none pl-12",
                 )}
               />

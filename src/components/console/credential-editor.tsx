@@ -246,7 +246,7 @@ export function CredentialEditor({
               </Label>
               <textarea
                 id="credential-hosts"
-                className="min-h-24 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring"
+                className="min-h-24 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none"
                 value={form.allowedHosts}
                 onChange={(event) => set("allowedHosts", event.target.value)}
               />
@@ -363,7 +363,7 @@ export function CredentialEditor({
         <Label htmlFor="credential-metadata">Metadata (JSON object)</Label>
         <textarea
           id="credential-metadata"
-          className="min-h-36 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="min-h-36 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none"
           value={form.metadata}
           onChange={(event) => set("metadata", event.target.value)}
         />

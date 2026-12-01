@@ -244,7 +244,7 @@ function MemoryContent({
             disabled={update.isPending || archived}
             value={draft.content}
             onValueChange={(content) => setDraft({ ...draft, content })}
-            className="min-h-80 w-full rounded-md border bg-transparent p-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-80 w-full rounded-md border bg-transparent p-3 font-mono text-sm outline-none"
           />
           <p
             id="memory-edit-hint"

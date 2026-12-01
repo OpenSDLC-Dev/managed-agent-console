@@ -307,7 +307,8 @@ export function AgentQuickstart() {
             </p>
           </header>
           <form
-            className="flex min-h-[86px] items-end gap-3 rounded-xl border bg-card p-3 shadow-sm focus-within:border-muted-foreground"
+            data-text-field-frame
+            className="flex min-h-[86px] items-end gap-3 rounded-xl border bg-card p-3 shadow-sm"
             onSubmit={(e) => {
               e.preventDefault();
               if (description.trim()) start();
@@ -329,7 +330,7 @@ export function AgentQuickstart() {
               }}
               placeholder="A support agent that answers questions from our docs and escalates to Slack when it’s stuck…"
               rows={2}
-              className="min-w-0 flex-1 resize-none self-stretch bg-transparent px-1 py-0.5 text-sm placeholder:text-muted-foreground focus:outline-none"
+              className="min-w-0 flex-1 resize-none self-stretch bg-transparent px-1 py-0.5 text-sm placeholder:text-muted-foreground"
             />
             <Button
               size="icon-sm"

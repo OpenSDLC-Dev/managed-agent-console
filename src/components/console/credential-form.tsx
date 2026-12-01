@@ -315,7 +315,7 @@ export function CredentialDialog({
                       value={allowedHosts}
                       onChange={(e) => setAllowedHosts(e.target.value)}
                       rows={2}
-                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none focus-visible:border-ring"
+                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none"
                     />
                     <p className="text-xs text-muted-foreground">
                       Only these hosts can receive the credential. Enter at
@@ -511,7 +511,7 @@ export function CredentialDialog({
             <textarea
               id="cred-metadata"
               rows={3}
-              className="w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring"
+              className="w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none"
               value={metadata}
               onChange={(event) => setMetadata(event.target.value)}
             />

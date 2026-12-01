@@ -108,7 +108,7 @@ export function DreamEditor() {
         <Label htmlFor="dream-sessions">Session IDs</Label>
         <textarea
           id="dream-sessions"
-          className="min-h-28 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="min-h-28 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none"
           value={sessions}
           onChange={(event) => setSessions(event.target.value)}
           placeholder="sesn_…"
@@ -155,7 +155,7 @@ export function DreamEditor() {
         <Label htmlFor="dream-instructions">Instructions (optional)</Label>
         <textarea
           id="dream-instructions"
-          className="min-h-32 w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="min-h-32 w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none"
           value={instructions}
           onChange={(event) => setInstructions(event.target.value)}
           placeholder="What should the consolidation retain or discard?"

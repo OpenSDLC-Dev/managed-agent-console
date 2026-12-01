@@ -317,15 +317,21 @@ what put it under WCAG 1.4.11 ([#104](https://github.com/OpenSDLC-Dev/managed-ag
 **One divergence**, deliberate: the danger border is tinted from `--destructive-surface` (`#e7000b` /
 `#dd5353`) rather than adopting `#d03b3b`, because that token already carries the #90 wash contract.
 
-**One divergence more**, deliberate: our focus ring is neutral rather than the reference's blue —
-upstream shadcn's shape, and a fair one for a console with no brand hue to spend. It obeys the rule
-above since [#110](https://github.com/OpenSDLC-Dev/managed-agent-console/issues/110): `--ring` is
-opaque, so the focused border is a full-strength line against the page (19.17:1 light, 11.02:1 dark)
-and the `/50` halo around it a glow at 3.65:1 / 3.88:1 — the reference's own structure, one line that
-means something plus a glow that does not, in our own neutral. The halo is not decoration here the
-way the reference's is: on a `default` Button the border lands on a fill of its own colour (1.00:1
-light, 1.31:1 dark) and disappears, and the halo is the whole indicator, at 5.22:1 / 3.71:1 against
-that fill. Both halves are asserted in `globals.test.ts`.
+Buttons and popup options use the neutral `--ring`. The default button's fill
+matches its focus border, so the outer indicator supplies the contrast.
+`globals.test.ts` checks it against the control and surrounding surfaces.
+
+## Text field focus — checked 2026-12-01
+
+In signed-in Chrome, the focused Python request editor had a 1 CSS pixel
+stroke in `rgb(37, 125, 224)` (`#257de0`) with a faint blue glow. The solid
+stroke spans two device pixels in the owner's Retina capture. [Claude Playground](https://platform.claude.com/workspaces/default/playground)
+
+Console uses that stroke for pointer and keyboard focus across single-line
+fields, search, textareas and syntax editors. A composer draws one line
+around its frame while the text has focus. An invalid field keeps its red
+border inside the blue line. The self-hosted dark theme uses `#76acff` for
+contrast on muted fields. Forced colors uses the system highlight.
 
 ## Sidebar structure — extracted 2026-08-17 from platform.claude.com (live, dark, 1440×900)
 
@@ -499,8 +505,9 @@ The authenticated reference remains unavailable. The comparison therefore uses
 the focus treatment measured from it on 2026-08-16 and the local Chrome pass.
 Before this pass, Chrome reported `outline-style: none` and no visible box shadow
 on the session composer, command input and active select item. The repaired
-controls paint the shared ring at 3px for text entry and an opaque 2px inset ring
-inside popup items. Row action menus also focus their first item, support arrow
+controls then painted a 3px ring for text entry and an opaque 2px inset ring
+inside popup items. See the December field measurements above for the current text-entry style.
+Row action menus also focus their first item, support arrow
 navigation and return focus to the trigger on Escape. Re-shot:
 `command-palette`, `session-composer-focus`, `deployment-filter-focus` and
 `deployment-actions-focus`, both themes.

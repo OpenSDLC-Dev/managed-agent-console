@@ -46,6 +46,7 @@ export function Composer({
   if (threadId) {
     return (
       <div
+        data-text-field-frame
         className="space-y-2 rounded-lg border bg-card p-3"
         data-session-thread-id={threadId}
         data-agent-name={threadName}
@@ -82,7 +83,7 @@ export function Composer({
   }
 
   return (
-    <div className="rounded-lg border bg-card p-3">
+    <div data-text-field-frame className="rounded-lg border bg-card p-3">
       <textarea
         aria-label="Message to the session"
         value={text}
@@ -101,7 +102,7 @@ export function Composer({
         }
         disabled={disabled || send.isPending}
         rows={2}
-        className="w-full resize-none rounded-sm bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="w-full resize-none rounded-sm bg-transparent text-sm placeholder:text-muted-foreground"
       />
       <div className="flex items-center justify-between pt-2">
         <div className="text-[12px] text-destructive">

@@ -365,7 +365,7 @@ function AccountEditor({
               onChange={(event) => setDescription(event.target.value)}
               placeholder="e.g. CI/CD pipeline workloads"
               rows={3}
-              className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-destructive-surface"
+              className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground aria-invalid:border-destructive-surface"
             />
             {descriptionInvalid && (
               <p
@@ -665,7 +665,7 @@ function AccountPage({ account }: { account: ServiceAccount }) {
             placeholder={
               archived ? "No description." : "e.g. CI/CD pipeline workloads"
             }
-            className="block h-[76px] w-full resize-none rounded-lg border border-transparent bg-muted px-3 py-2 text-sm outline-none focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500/20 placeholder:text-muted-foreground aria-invalid:border-destructive-surface dark:focus-visible:border-blue-400"
+            className="block h-[76px] w-full resize-none rounded-lg border border-transparent bg-muted px-3 py-2 text-sm outline-none placeholder:text-muted-foreground aria-invalid:border-destructive-surface"
           />
           {descriptionInvalid && (
             <p

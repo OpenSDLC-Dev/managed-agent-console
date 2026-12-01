@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { grantToolModels } from "./playground-tools-fixture";
 import { signIn } from "./sign-in";
 
 test.beforeEach(async ({ request }) => {
@@ -22,6 +23,87 @@ async function expectVisibleFocus(locator: Locator) {
   expect(indicator.boxShadow).not.toBe("none");
   expect(indicator.boxShadow).toMatch(/[23]px/);
 }
+
+const fieldBlue = { light: "rgb(37, 125, 224)", dark: "rgb(118, 172, 255)" };
+
+async function expectFieldFocus(field: Locator, color: string, frame = field) {
+  await expect(field).toBeFocused();
+  await expect(frame).toHaveCSS("outline-color", color);
+  await expect(frame).toHaveCSS("outline-style", "solid");
+  await expect(frame).toHaveCSS("outline-width", "1px");
+  // A solid spread shadow would add another line outside the outline.
+  await expect(frame).not.toHaveCSS("box-shadow", /0px 0px 0px [1-9]/);
+  if (frame !== field) {
+    await expect(field).toHaveCSS("outline-style", "none");
+    await expect(field).toHaveCSS("box-shadow", "none");
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`text fields share one focus line in ${scheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/login");
+    const login = page.getByLabel("Login name");
+    const password = page.getByLabel("Password");
+    const bounds = await password.boundingBox();
+    await login.click();
+    await expectFieldFocus(login, fieldBlue[scheme]);
+    await page.keyboard.press("Tab");
+    await expectFieldFocus(password, fieldBlue[scheme]);
+    expect(await password.boundingBox()).toEqual(bounds);
+    await expect(login).not.toHaveCSS("outline-style", "solid");
+
+    await grantToolModels(page);
+    await signIn(page, "/workspaces/default/playground");
+    const prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
+    await prompt.click();
+    await expectFieldFocus(prompt, fieldBlue[scheme]);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page
+      .getByRole("menuitem", { name: "Custom tool", exact: true })
+      .click();
+    const schema = page.getByLabel("Input schema");
+    await schema.click();
+    await expectFieldFocus(schema, fieldBlue[scheme]);
+    const validBorder = await schema.evaluate(
+      (node) => getComputedStyle(node).borderColor,
+    );
+    await schema.fill("{");
+    await expect(schema).toHaveAttribute("aria-invalid", "true");
+    await expect(schema).toHaveCSS("outline-offset", "0px");
+    const errorBorder = await schema.evaluate(
+      (node) => getComputedStyle(node).borderColor,
+    );
+    expect(errorBorder).not.toBe(validBorder);
+    await schema.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(schema).not.toBeFocused();
+    await expect(schema).toHaveCSS("border-color", errorBorder);
+    await page.keyboard.press("Shift+Tab");
+    await expectFieldFocus(schema, fieldBlue[scheme]);
+  });
+}
+
+test("the Quickstart composer frames just text focus, including in forced colors", async ({
+  page,
+}) => {
+  await signIn(page, "/workspaces/default/agent-quickstart");
+  const draft = page.getByRole("textbox", { name: "Describe your agent" });
+  const frame = draft.locator("..");
+  await draft.fill("A support agent");
+  await expectFieldFocus(draft, fieldBlue.light, frame);
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(frame).toHaveCSS("outline-style", "solid");
+  await expect(frame).toHaveCSS("outline-width", "1px");
+  await expect(frame).not.toHaveCSS("outline-color", fieldBlue.light);
+  await page.keyboard.press("Tab");
+  await expect(
+    frame.getByRole("button", { name: "Create agent" }),
+  ).toBeFocused();
+  await expect(frame).not.toHaveCSS("outline-style", "solid");
+});
 
 test("keyboard focus scrolls out from behind the console header", async ({
   page,
@@ -53,13 +135,14 @@ test("keyboard focus stays visible across composite controls", async ({
     name: "Message to the session",
   });
   await composer.click();
-  await expectVisibleFocus(composer);
+  await expectFieldFocus(composer, fieldBlue.light, composer.locator(".."));
 
   await page.getByRole("button", { name: /^Search Console/ }).click();
-  await expectVisibleFocus(
+  await expectFieldFocus(
     page.getByRole("combobox", {
       name: "Command palette",
     }),
+    fieldBlue.light,
   );
   await page.keyboard.press("Escape");
 

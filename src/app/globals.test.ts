@@ -231,6 +231,15 @@ describe.each(Object.entries(THEMES))(
     const surface = () => solid(vars["--destructive-surface"]);
     const on = surfaces(vars);
 
+    it.each(Object.entries(on))(
+      "shows the text field focus line on %s",
+      (_where, background) => {
+        expect(
+          contrast(solid(vars["--text-field-focus"]), background),
+        ).toBeGreaterThanOrEqual(AA_NON_TEXT);
+      },
+    );
+
     it.each([
       "syntax-key",
       "syntax-string",

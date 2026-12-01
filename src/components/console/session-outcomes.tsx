@@ -292,7 +292,7 @@ export function SessionOutcomes({
                   onChange={(event) => setRubricText(event.target.value)}
                   rows={7}
                   placeholder="List the criteria the deliverable must satisfy."
-                  className="w-full rounded-lg border bg-transparent p-2.5 text-sm outline-none focus-visible:border-ring"
+                  className="w-full rounded-lg border bg-transparent p-2.5 text-sm outline-none"
                 />
               </div>
             ) : (

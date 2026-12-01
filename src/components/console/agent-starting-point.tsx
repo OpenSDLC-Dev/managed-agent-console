@@ -204,7 +204,7 @@ export function AgentStartingPoint({
             <>
               <textarea
                 aria-label="Describe your agent"
-                className="block h-14 w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring"
+                className="block h-14 w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none"
                 placeholder="Summarizes new GitHub PRs and posts a digest to Slack."
                 value={prompt}
                 onChange={(e) => {

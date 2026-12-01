@@ -269,7 +269,7 @@ export function ToolResultFields({
               id={field}
               aria-label={`Tool result ${name}`}
               aria-describedby={`${field}-id`}
-              className="block w-full resize-y rounded-md border bg-background px-2.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+              className="block w-full resize-y rounded-md border bg-background px-2.5 py-2 text-sm"
               rows={2}
               placeholder={'Enter response e.g. {"output": "value"}'}
               value={result.content}
@@ -345,7 +345,7 @@ export function ToolResultFields({
         aria-label="Additional user message"
         rows={1}
         placeholder="Add a message (optional)"
-        className="block w-full resize-y rounded-md border bg-background px-2.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+        className="block w-full resize-y rounded-md border bg-background px-2.5 py-2 text-sm"
         value={note?.text ?? ""}
         onChange={({ currentTarget }) =>
           change({

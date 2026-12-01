@@ -137,7 +137,7 @@ export function SessionActions({
               onChange={(e) => setMetadata(e.target.value)}
               aria-describedby="metadata-help"
               aria-invalid={!!parseError}
-              className="min-h-24 w-full rounded-md border bg-background p-2 font-mono text-xs focus-visible:outline-2 focus-visible:outline-ring"
+              className="min-h-24 w-full rounded-md border bg-background p-2 font-mono text-xs"
             />
             <p id="metadata-help" className="text-xs text-muted-foreground">
               An object merges keys. Set a key to null to remove it. An empty
