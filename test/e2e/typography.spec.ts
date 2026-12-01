@@ -39,8 +39,28 @@ test("vault controls, key account types and model routing shares fit with large 
   expect.soft(await textOverhang(account)).toBeLessThanOrEqual(1);
   await page.goto("/models?model=agent-default");
   await page.getByRole("button", { name: "Edit routing", exact: true }).click();
-  const share = page.getByRole("dialog").locator('[data-share="1"]').first();
+  const dialog = page.getByRole("dialog");
+  const share = dialog.locator('[data-share="1"]').first();
   expect.soft(await textOverhang(share)).toBeLessThanOrEqual(1);
+  const weight = dialog.getByRole("textbox", { name: / weight$/ }).first();
+  await weight.fill("100");
+  const room = await weight.evaluate((el: HTMLInputElement) => {
+    const style = getComputedStyle(el);
+    const canvas = document.createElement("canvas").getContext("2d")!;
+    canvas.font = style.font;
+    return (
+      parseFloat(style.width) -
+      parseFloat(style.borderLeftWidth) -
+      parseFloat(style.borderRightWidth) -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight) -
+      canvas.measureText(el.value).width
+    );
+  });
+  expect(room).toBeGreaterThanOrEqual(0);
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
 });
 
 test("Usage keeps its type hierarchy at the browser's preferred font size", async ({

@@ -137,13 +137,15 @@ export function ModelDialog({
         if (!next && !mutation.isPending) onClose();
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto p-6 sm:max-w-[640px]">
+      <DialogContent className="max-h-[85vh] grid-cols-[minmax(0,1fr)] overflow-y-auto p-4 sm:max-w-[40rem] sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-2xl">
             {alias ? (
               <>
                 Edit routing ·{" "}
-                <span className="font-mono text-xl">{alias.name}</span>
+                <span className="font-mono text-xl wrap-anywhere">
+                  {alias.name}
+                </span>
               </>
             ) : (
               "Add model"
@@ -211,7 +213,7 @@ export function ModelDialog({
                 className="@container min-w-0 rounded-lg border px-3 py-2"
                 data-priority={t}
               >
-                <div className="flex items-baseline justify-between pb-1.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 pb-1.5">
                   <span className="text-sm font-medium">{tierLabel(t)}</span>
                   <span className="text-compact text-muted-foreground">
                     priority {t}
@@ -224,7 +226,7 @@ export function ModelDialog({
                   return (
                     <div
                       key={i}
-                      className="grid grid-cols-[minmax(0,1fr)_2.75rem_2rem] items-center gap-2 py-1 @min-[24rem]:grid-cols-[minmax(0,1fr)_4.5rem_2.75rem_2rem]"
+                      className="grid grid-cols-[minmax(0,1fr)_2rem] items-center gap-2 py-1 @min-[13rem]:grid-cols-[minmax(0,1fr)_2.75rem_2rem] @min-[24rem]:grid-cols-[minmax(0,1fr)_4.5rem_2.75rem_2rem]"
                     >
                       <NativeSelect
                         aria-label={label}
@@ -261,6 +263,7 @@ export function ModelDialog({
                         <>
                           <Input
                             aria-label={`${label} weight`}
+                            className="col-span-full @min-[13rem]:col-span-1"
                             type="text"
                             inputMode="numeric"
                             value={row.weight}
@@ -293,7 +296,7 @@ export function ModelDialog({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7"
+                    className="h-auto min-h-7 max-w-full py-1 whitespace-normal"
                     onClick={() => addRow(t)}
                   >
                     <Plus className="size-3.5" /> Add upstream model
@@ -306,7 +309,7 @@ export function ModelDialog({
             <Button
               variant="outline"
               size="sm"
-              className="h-8"
+              className="h-auto min-h-8 max-w-full py-1 whitespace-normal"
               onClick={() => edit([...rows, [blankRow()]])}
             >
               <Plus className="size-4" /> Add fallback tier
