@@ -307,7 +307,7 @@ export function MessageLogs() {
   return (
     <div ref={logs} className="sm:-mx-2 [&_[data-slot=table-cell]]:py-3">
       <header className="pb-3">
-        <h1 className="font-serif text-2xl font-medium leading-7">Logs</h1>
+        <h1 className="console-page-title">Logs</h1>
         <p className="mt-2 text-sm leading-5 text-muted-foreground">
           Messages API requests and Playground runs retained by the gateway from
           the last 30 days. Managed Agent sessions are excluded.

@@ -70,7 +70,7 @@ export function CreatedAgent({ id }: { id: string }) {
           <ArrowLeft className="size-4" />
           Templates
         </Link>
-        <h1 className="font-serif text-xl">Agent created</h1>
+        <h1 className="console-page-title">Agent created</h1>
         <Link
           className={row + " w-full"}
           href={`${surfacePaths.agents}/${encodeURIComponent(id)}`}

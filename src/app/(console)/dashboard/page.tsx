@@ -152,7 +152,7 @@ export default function DashboardPage() {
         <h1
           data-greeting-period={period}
           data-greeting-name={firstName}
-          className="min-w-0 pl-1 font-serif text-2xl font-medium leading-7 [overflow-wrap:anywhere]"
+          className="console-page-title min-w-0 pl-1 [overflow-wrap:anywhere]"
         >
           Good {period}
           {firstName && `, ${firstName}`}

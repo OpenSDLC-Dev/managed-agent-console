@@ -251,9 +251,7 @@ function Directory() {
       >
         <header className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="font-serif text-[1.5rem] font-medium leading-7">
-              Service accounts
-            </h1>
+            <h1 className="console-page-title">Service accounts</h1>
             <p className="mt-2 text-sm leading-5 text-muted-foreground">
               Named non-human identities for workloads and automation.
             </p>

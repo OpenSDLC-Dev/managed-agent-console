@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { NAV_SECTIONS } from "../../src/lib/nav";
 import { grantDashboardModelDiscovery } from "./dashboard-fixture";
 import { signIn } from "./sign-in";
 
@@ -7,6 +8,57 @@ test.beforeEach(async ({ request }) => {
     true,
   );
 });
+
+for (const group of NAV_SECTIONS.flatMap((section) => section.groups)) {
+  test(`all ${group.label} sidebar pages share the Dashboard title typography`, async ({
+    page,
+  }) => {
+    await grantDashboardModelDiscovery(page);
+    await signIn(page);
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    const main = page.getByRole("main");
+    const heading = main.getByRole("heading", { level: 1 });
+    await expect(heading).toBeVisible();
+    const family = await heading.evaluate(
+      (el) => getComputedStyle(el).fontFamily,
+    );
+    expect(family).toMatch(/(?:^|,\s*)serif$/);
+
+    async function checkTitle(destination: string) {
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        const type = await heading.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return {
+            fontFamily: style.fontFamily,
+            fontSize: style.fontSize,
+            lineHeight: style.lineHeight,
+            fontWeight: style.fontWeight,
+            letterSpacing: style.letterSpacing,
+          };
+        });
+        expect.soft(type, `${destination} in ${colorScheme}`).toEqual({
+          fontFamily: family,
+          fontSize: "22px",
+          lineHeight: "28px",
+          fontWeight: "500",
+          letterSpacing: "normal",
+        });
+      }
+    }
+    await checkTitle("Dashboard");
+    await nav.locator(`[data-nav-group="${group.label}"]`).click();
+    for (const { href } of group.items) {
+      const link = nav.locator(`a[href="${href}"]`);
+      await link.click();
+      await expect(page).toHaveURL((url) => url.pathname === href);
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(heading).toBeVisible();
+      await expect(main.locator('[aria-busy="true"]:visible')).toHaveCount(0);
+      await checkTitle(href);
+    }
+  });
+}
 
 test("vault controls, key account types and model routing shares fit with large text", async ({
   page,

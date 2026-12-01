@@ -351,7 +351,6 @@ function SessionsList() {
     <div>
       <PageHeader
         title="Sessions"
-        serifTitle
         className="flex-wrap"
         subtitle={SURFACES.sessions.blurb}
         actions={<CreateSessionButton />}

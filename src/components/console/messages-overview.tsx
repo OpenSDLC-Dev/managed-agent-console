@@ -389,9 +389,7 @@ export function MessagesOverview() {
     <div className="space-y-9 sm:-mx-2">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-serif text-2xl font-medium leading-8">
-            Messages
-          </h1>
+          <h1 className="console-page-title">Messages</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Direct API requests and keys.
           </p>

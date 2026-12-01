@@ -11,7 +11,7 @@ The [Sessions directory comparison](./docs/design-reference.md#sessions-director
 The [Usage controls browser checks](./test/e2e/select-spacing.spec.ts) cover the sidebar destination, narrow filters, keyboard selection and system pickers.
 The [Usage chart checks](./test/e2e/usage.spec.ts) cover desktop and phone chart edges and the cost card below a narrow plot.
 
-The [typography checks](./test/e2e/typography.spec.ts) exercise browser font preferences, chart dates, the Playground syntax editor and desktop and mobile transcript widths.
+The [typography checks](./test/e2e/typography.spec.ts) cover page titles across all seven sidebar groups in both themes, browser font preferences, chart dates, the Playground editor and transcript widths.
 
 The [text field focus checks](./test/e2e/focus-visible.spec.ts) cover password entry, search, composers and the Playground tool schema in the [reference field states](./docs/design-reference.md#text-field-focus--checked-2026-12-01).
 

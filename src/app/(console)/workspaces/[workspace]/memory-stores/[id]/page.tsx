@@ -148,7 +148,7 @@ export default function MemoryStoreDetailPage({
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <Database className="size-4 shrink-0" />
-            <h1 className="min-w-0 break-words text-title font-medium leading-7">
+            <h1 className="console-page-title min-w-0 break-words">
               {item.name}
             </h1>
             <Badge

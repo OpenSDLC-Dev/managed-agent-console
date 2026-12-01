@@ -594,7 +594,7 @@ function AccountPage({ account }: { account: ServiceAccount }) {
           <h1
             ref={title}
             tabIndex={-1}
-            className="break-all font-serif text-2xl font-medium leading-7"
+            className="console-page-title break-all"
           >
             {account.name}
           </h1>

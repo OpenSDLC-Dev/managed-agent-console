@@ -214,7 +214,6 @@ function UsageOverview() {
     <div>
       <PageHeader
         title="Usage"
-        serifTitle
         subtitle={`${SURFACES.usage.blurb} Days are UTC.`}
         className="flex-wrap"
         actions={

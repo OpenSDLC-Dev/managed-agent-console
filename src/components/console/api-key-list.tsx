@@ -236,9 +236,7 @@ export function ApiKeysTable({
       <header className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-serif text-[1.5rem] font-medium leading-7">
-              API keys
-            </h1>
+            <h1 className="console-page-title">API keys</h1>
             {!loading && !error && (
               <span
                 data-visible-count={rows.length}

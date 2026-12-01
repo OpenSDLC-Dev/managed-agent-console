@@ -340,8 +340,10 @@ title at 22px/28px, weight 500. Body copy was sans serif at 14px/21px. The
 Usage chart title and Playground pane headings were 15px/20px. The editable
 Playground snippet was monospace at 13px with about 21px of leading.
 
-Console uses system serif, sans serif and monospace fallbacks. These sizes
-are relative to the browser’s default font. Session message prose wraps at
+Dashboard and all sidebar destinations use the same serif title, including
+self-hosted Model Gateway and Settings. Navigation labels and body copy use
+system sans serif. Code uses system monospace. Sizes follow the browser’s
+default font. Session message prose wraps at
 65ch on a wide display. Tool payloads use the available card width.
 
 ## Sidebar structure — extracted 2026-08-17 from platform.claude.com (live, dark, 1440×900)

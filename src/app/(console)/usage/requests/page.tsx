@@ -226,7 +226,6 @@ function Ledger() {
     <div>
       <PageHeader
         title="Usage"
-        serifTitle
         subtitle={`${SURFACES.usage.blurb} Days are UTC.`}
       />
       <UsageViews />
