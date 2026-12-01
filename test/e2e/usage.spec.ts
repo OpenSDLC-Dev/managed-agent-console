@@ -95,6 +95,18 @@ test("a full date column reveals its breakdown beside the column at either chart
         "background-color",
         "rgba(0, 0, 0, 0)",
       );
+      // Read the side card, then reach the next covered day at the baseline.
+      await page.mouse.move(card.x + card.width / 2, card.y + 16);
+      await expect(tip.locator("time")).toHaveAttribute(
+        "datetime",
+        (await day.getAttribute("data-day"))!,
+      );
+      const neighbor = side === "first" ? days.nth(1) : days.nth(28);
+      await neighbor.hover({ position: { x: 1, y: lane.height - 2 } });
+      await expect(tip.locator("time")).toHaveAttribute(
+        "datetime",
+        (await neighbor.getAttribute("data-day"))!,
+      );
     }
     await page.keyboard.press("Escape");
     await expect(tip).toBeHidden();

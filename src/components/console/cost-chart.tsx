@@ -55,10 +55,12 @@ export function CostChart({
     const position = () => {
       const bounds = plot.getBoundingClientRect();
       const lane = column.getBoundingClientRect();
-      const width = tip.getBoundingClientRect().width;
+      const { width, height } = tip.getBoundingClientRect();
       const before = lane.left - bounds.left;
       const after = bounds.right - lane.right;
-      const below = Math.max(before, after) < width;
+      // Leave a strip at the baseline to reach days behind a side card.
+      const below =
+        Math.max(before, after) < width || height + 24 > bounds.height;
       tip.toggleAttribute("data-below", below);
       if (below) {
         const centered = before + (lane.width - width) / 2;
@@ -206,7 +208,8 @@ export function CostChart({
             id={tooltipId}
             ref={tooltipRef}
             role="tooltip"
-            className="pointer-events-none absolute top-0 z-10 w-max max-w-[min(100%,20rem)] rounded-lg border bg-popover p-2 text-[13px] leading-4 text-popover-foreground shadow-lg tabular-nums data-below:pointer-events-auto data-below:relative data-below:mt-7"
+            onMouseEnter={() => setHoveredDay(day.day)}
+            className="absolute top-0 z-10 w-max max-w-[min(100%,20rem)] rounded-lg border bg-popover p-2 text-[13px] leading-4 text-popover-foreground shadow-lg tabular-nums data-below:relative data-below:mt-7"
           >
             <time
               dateTime={day.day}
