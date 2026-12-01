@@ -49,13 +49,13 @@ export function AgentOverviewCharts({
       <figure className={chartCard} aria-label="Sessions over time">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-[15px] font-medium">Sessions over time</h2>
-            <p className="mt-2 text-[13px] text-muted-foreground">
+            <h2 className="text-section font-medium">Sessions over time</h2>
+            <p className="mt-2 text-compact text-muted-foreground">
               Sessions started each day in the last 30 days, by agent.
             </p>
           </div>
           <Link
-            className="text-[13px] text-link underline underline-offset-2"
+            className="text-compact text-link underline underline-offset-2"
             href={
               agentId
                 ? `${surfacePaths.sessions}?agent=${encodeURIComponent(agentId)}`
@@ -173,8 +173,8 @@ export function AgentOverviewCharts({
         )}
       </figure>
       <figure className={chartCard} aria-label="Active time per session">
-        <h2 className="text-[15px] font-medium">Active time per session</h2>
-        <p className="mt-2 text-[13px] text-muted-foreground">
+        <h2 className="text-section font-medium">Active time per session</h2>
+        <p className="mt-2 text-compact text-muted-foreground">
           Median time each agent spent working per session in the last 30 days,
           busiest agents first.
         </p>

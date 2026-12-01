@@ -94,7 +94,7 @@ function RevealKeyDialog({
             scroll box is a key half of them will paste truncated. */}
         <pre
           data-testid="revealed-key"
-          className="min-w-0 rounded-md border bg-secondary/40 p-3 font-mono text-[12px] break-all whitespace-pre-wrap"
+          className="min-w-0 rounded-md border bg-secondary/40 p-3 font-mono text-[0.75rem] break-all whitespace-pre-wrap"
         >
           {secret}
         </pre>
@@ -221,7 +221,7 @@ function GenerateKeyButton({ environmentId }: { environmentId: string }) {
                 onChange={(event) => setName(event.target.value)}
               />
               {error && (
-                <p className="text-[13px] text-destructive" role="alert">
+                <p className="text-compact text-destructive" role="alert">
                   {error instanceof Error ? error.message : "Request failed"}
                   {error instanceof PlatformError && error.requestId && (
                     <>
@@ -391,7 +391,7 @@ function EnvironmentKeyManagement({
           viewports, where side-by-side would squeeze both. */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          <p className="pb-3 text-[13px] text-muted-foreground">
+          <p className="pb-3 text-compact text-muted-foreground">
             {selfHosted
               ? "An environment key lets a runner on your infrastructure connect to this environment and pull jobs. Generate one per host so you can revoke access individually."
               : "Manage the keys issued for this environment. Cloud work runs on the platform; these keys cannot connect a worker."}
@@ -415,7 +415,7 @@ function EnvironmentKeyManagement({
                   plainly is not. */}
               {page?.pagination?.has_more && (
                 <p
-                  className="pt-2 text-[13px] text-muted-foreground"
+                  className="pt-2 text-compact text-muted-foreground"
                   data-has-more="true"
                   data-total-keys={page.pagination.total}
                 >

@@ -56,7 +56,7 @@ export function JsonBlock({ value }: { value: unknown }) {
   return (
     <pre
       tabIndex={0}
-      className="overflow-x-auto rounded-lg border bg-card p-3 font-mono text-[12px] leading-relaxed focus-visible:outline-2 focus-visible:outline-ring"
+      className="overflow-x-auto rounded-lg border bg-card p-3 font-mono text-[0.75rem] leading-relaxed focus-visible:outline-2 focus-visible:outline-ring"
     >
       <SyntaxCode language="json">{JSON.stringify(value, null, 2)}</SyntaxCode>
     </pre>

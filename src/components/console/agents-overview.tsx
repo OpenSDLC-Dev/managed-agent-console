@@ -150,7 +150,7 @@ function Metric({
                 <Popover.Positioner sideOffset={5} className="z-50">
                   <Popover.Popup
                     aria-label={title}
-                    className="max-w-64 rounded-lg border bg-popover p-3 text-[13px] text-popover-foreground shadow-md"
+                    className="max-w-64 rounded-lg border bg-popover p-3 text-compact text-popover-foreground shadow-md"
                   >
                     {help}
                   </Popover.Popup>
@@ -184,7 +184,7 @@ function Metric({
       <p
         data-metric={title}
         data-value={value}
-        className="text-[28px] leading-8 font-medium tracking-tight tabular-nums"
+        className="text-[1.75rem] leading-8 font-medium tracking-tight tabular-nums"
       >
         {value === null
           ? "—"
@@ -192,7 +192,7 @@ function Metric({
             ? pct(value)
             : value.toLocaleString()}
       </p>
-      <p className="text-[13px] text-muted-foreground">{caption}</p>
+      <p className="text-compact text-muted-foreground">{caption}</p>
     </section>
   );
 }
@@ -256,9 +256,7 @@ export function AgentsOverview({ agentId }: { agentId?: string }) {
       >
         {!agentId && (
           <header className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-y-2">
-            <h1 className="font-serif text-[22px] leading-7 font-medium">
-              Agents
-            </h1>
+            <h1 className="console-page-title">Agents</h1>
             <OverviewCreateMenu />
             <p className="col-span-2 text-sm text-muted-foreground">
               How your agents are doing across this workspace.
@@ -275,7 +273,7 @@ export function AgentsOverview({ agentId }: { agentId?: string }) {
             <AgentOverviewCharts report={data} agentId={agentId} />
             {!agentId && (
               <section aria-label="Agents activity" className="min-w-0 py-2">
-                <h2 className="mb-3 flex items-center gap-2 text-[16px] font-medium">
+                <h2 className="mb-3 flex items-center gap-2 text-[1rem] font-medium">
                   Agents{" "}
                   <span className="text-xs font-normal text-muted-foreground">
                     {data.agents.length} of {data.total}
@@ -283,7 +281,7 @@ export function AgentsOverview({ agentId }: { agentId?: string }) {
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[460px] text-left text-sm">
-                    <thead className="text-[13px] text-muted-foreground">
+                    <thead className="text-compact text-muted-foreground">
                       <tr>
                         {labels.map(([key, label]) => (
                           <th
@@ -398,7 +396,7 @@ export function AgentsOverview({ agentId }: { agentId?: string }) {
         )}
         {!agentId && (
           <section>
-            <h2 className="mb-3 text-[16px] font-medium">Resources</h2>
+            <h2 className="mb-3 text-[1rem] font-medium">Resources</h2>
             <div className="grid gap-4 md:grid-cols-3">
               {resources.map((x) => (
                 <a
@@ -419,7 +417,7 @@ export function AgentsOverview({ agentId }: { agentId?: string }) {
                   </span>
                   <div className="grow">
                     <b className="text-sm font-medium">{x.title}</b>
-                    <p className="mt-1 text-[13px] text-muted-foreground">
+                    <p className="mt-1 text-compact text-muted-foreground">
                       {x.description}
                     </p>
                   </div>

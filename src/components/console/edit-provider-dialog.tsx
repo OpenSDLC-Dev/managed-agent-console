@@ -113,14 +113,14 @@ function EditProviderDialog({
               <div key={i} className="flex items-center gap-2">
                 <Input
                   aria-label={`Header ${i + 1} name`}
-                  className="font-mono text-[13px]"
+                  className="font-mono text-compact"
                   placeholder="Name"
                   value={h.key}
                   onChange={(e) => setHeader(i, { key: e.target.value })}
                 />
                 <Input
                   aria-label={`Header ${i + 1} value`}
-                  className="font-mono text-[13px]"
+                  className="font-mono text-compact"
                   placeholder="Value"
                   value={h.value}
                   onChange={(e) => setHeader(i, { value: e.target.value })}
@@ -160,7 +160,7 @@ function EditProviderDialog({
               onChange={(e) => setStallMs(e.target.value)}
             />
           </div>
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="flex items-center gap-2 text-compact">
             <input
               type="checkbox"
               checked={trace}

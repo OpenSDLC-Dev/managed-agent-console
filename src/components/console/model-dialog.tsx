@@ -212,7 +212,7 @@ export function ModelDialog({
               >
                 <div className="flex items-baseline justify-between pb-1.5">
                   <span className="text-sm font-medium">{tierLabel(t)}</span>
-                  <span className="text-[13px] text-muted-foreground">
+                  <span className="text-compact text-muted-foreground">
                     priority {t}
                   </span>
                 </div>
@@ -267,7 +267,7 @@ export function ModelDialog({
                             }
                           />
                           <span
-                            className="text-right text-[13px] tabular-nums"
+                            className="text-right text-compact tabular-nums"
                             data-share={share}
                           >
                             {percent(share)}

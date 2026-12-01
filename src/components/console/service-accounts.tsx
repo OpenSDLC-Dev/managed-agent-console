@@ -251,7 +251,7 @@ function Directory() {
       >
         <header className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="font-serif text-[24px] font-medium leading-7">
+            <h1 className="font-serif text-[1.5rem] font-medium leading-7">
               Service accounts
             </h1>
             <p className="mt-2 text-sm leading-5 text-muted-foreground">
@@ -362,7 +362,7 @@ function Directory() {
                     <TableHead
                       key={label}
                       scope="col"
-                      className="h-8 px-2 text-[13px] font-normal text-muted-foreground first:pl-0"
+                      className="h-8 px-2 text-compact font-normal text-muted-foreground first:pl-0"
                     >
                       {label === "Actions" ? (
                         <span className="sr-only">Actions</span>
@@ -477,7 +477,7 @@ function Directory() {
                             </Button>
                           ) : (
                             !archived && (
-                              <p className="text-[13px]">
+                              <p className="text-compact">
                                 Create one to give a workload its own identity.
                               </p>
                             )

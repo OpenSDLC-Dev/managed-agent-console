@@ -108,7 +108,7 @@ export function NativeAuth({ setup = false }: { setup?: boolean }) {
     >
       <div className="w-full max-w-sm space-y-5">
         <div>
-          <h1 className="text-[22px] font-medium leading-7">
+          <h1 className="text-title font-medium leading-7">
             {setup ? "Set up an administrator" : "Managed Agents"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

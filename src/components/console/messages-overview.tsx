@@ -87,7 +87,7 @@ function Metric({
           {action}
         </Link>
       </div>
-      <p className="mt-5 text-[22px] leading-7 font-medium tabular-nums">
+      <p className="mt-5 text-title leading-7 font-medium tabular-nums">
         {value === null ? "—" : format(value)}
       </p>
       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -194,7 +194,7 @@ function AccountCell({
     <div className="flex min-w-0 items-center gap-2">
       <span
         aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] text-muted-foreground"
+        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[0.625rem] text-muted-foreground"
       >
         {name.slice(0, 1).toUpperCase()}
       </span>

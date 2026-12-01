@@ -22,7 +22,7 @@ export function CreateMemoryStoreButton() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-[520px]">
           <DialogHeader>
-            <DialogTitle className="text-[22px] leading-7">
+            <DialogTitle className="text-title leading-7">
               Create memory store
             </DialogTitle>
             <DialogDescription className="sr-only">

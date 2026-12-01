@@ -392,7 +392,7 @@ export function ModelSetupDialog({
                     <label
                       key={r}
                       data-region={r}
-                      className="cursor-pointer rounded-md px-2.5 py-1 text-[13px] has-[:checked]:bg-secondary has-[:checked]:font-medium has-[:disabled]:cursor-default has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                      className="cursor-pointer rounded-md px-2.5 py-1 text-compact has-[:checked]:bg-secondary has-[:checked]:font-medium has-[:disabled]:cursor-default has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
                     >
                       <input
                         type="radio"

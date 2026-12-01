@@ -76,7 +76,7 @@ function Ledger() {
       key: "time",
       header: "Time",
       cell: (r) => (
-        <span className="whitespace-nowrap text-[13px]">
+        <span className="whitespace-nowrap text-compact">
           <Time iso={r.created_at} />
         </span>
       ),
@@ -86,7 +86,7 @@ function Ledger() {
       header: "Principal",
       cell: (r) => (
         <span
-          className="font-mono text-[13px]"
+          className="font-mono text-compact"
           data-principal-id={r.principal_id ?? ""}
         >
           {r.principal_id || "—"}
@@ -97,7 +97,7 @@ function Ledger() {
       key: "key",
       header: "Key",
       cell: (r) => (
-        <span className="text-[13px]" data-api-key-id={r.api_key_id}>
+        <span className="text-compact" data-api-key-id={r.api_key_id}>
           {names.keyName(r.api_key_id)}
         </span>
       ),
@@ -107,7 +107,7 @@ function Ledger() {
       header: "Model → upstream",
       className: "w-full",
       cell: (r) => (
-        <span className="grid text-[13px]">
+        <span className="grid text-compact">
           <span className="font-mono">{r.alias}</span>
           <span className="text-muted-foreground">
             → {names.upstreamName(r.deployment_id)}
@@ -134,7 +134,7 @@ function Ledger() {
       key: "route",
       header: "Route",
       cell: (r) => (
-        <span className="font-mono text-[13px]" data-protocol={r.protocol}>
+        <span className="font-mono text-compact" data-protocol={r.protocol}>
           {r.endpoint}
         </span>
       ),
@@ -166,7 +166,7 @@ function Ledger() {
       // call shows them too: input alone cannot explain its cost.
       cell: (r) => (
         <span
-          className="grid justify-items-end text-[13px] tabular-nums"
+          className="grid justify-items-end text-compact tabular-nums"
           data-input={r.input_tokens ?? ""}
           data-output={r.output_tokens ?? ""}
           data-cache-read={r.cache_read_tokens ?? ""}
@@ -189,7 +189,7 @@ function Ledger() {
       header: "Cost",
       className: "text-right",
       cell: (r) => (
-        <span className="text-[13px] tabular-nums" data-cost={r.cost ?? ""}>
+        <span className="text-compact tabular-nums" data-cost={r.cost ?? ""}>
           {costText(r.cost)}
         </span>
       ),
@@ -200,7 +200,7 @@ function Ledger() {
       className: "text-right",
       cell: (r) => (
         <span
-          className="text-[13px] tabular-nums"
+          className="text-compact tabular-nums"
           data-latency-ms={r.latency_ms}
         >
           {duration(r.latency_ms)}
@@ -213,7 +213,7 @@ function Ledger() {
       className: "text-right",
       cell: (r) => (
         <span
-          className="text-[13px] tabular-nums"
+          className="text-compact tabular-nums"
           data-ttft-ms={r.ttft_ms ?? ""}
         >
           {r.ttft_ms === null ? "—" : duration(r.ttft_ms)}
@@ -226,6 +226,7 @@ function Ledger() {
     <div>
       <PageHeader
         title="Usage"
+        serifTitle
         subtitle={`${SURFACES.usage.blurb} Days are UTC.`}
       />
       <UsageViews />
@@ -239,7 +240,7 @@ function Ledger() {
           <Input
             aria-label="Session ID"
             placeholder="Session ID, then Enter"
-            className="h-8 w-56 font-mono text-[13px]"
+            className="h-8 w-56 font-mono text-compact"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={() => setSession(draft)}

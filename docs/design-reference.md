@@ -333,6 +333,17 @@ around its frame while the text has focus. An invalid field keeps its red
 border inside the blue line. The self-hosted dark theme uses `#76acff` for
 contrast on muted fields. Forced colors uses the system highlight.
 
+## Typography — checked 2026-12-01
+
+In signed-in Chrome, Sessions, Usage and Playground each used a serif page
+title at 22px/28px, weight 500. Body copy was sans serif at 14px/21px. The
+Usage chart title and Playground pane headings were 15px/20px. The editable
+Playground snippet was monospace at 13px with about 21px of leading.
+
+Console uses system serif, sans serif and monospace fallbacks. These sizes
+are relative to the browser’s default font. Session message prose wraps at
+65ch on a wide display. Tool payloads use the available card width.
+
 ## Sidebar structure — extracted 2026-08-17 from platform.claude.com (live, dark, 1440×900)
 
 Method: `getComputedStyle` and a text-node `Range` on every row in the sidebar `nav`, plus zoomed

@@ -124,9 +124,9 @@ function ProviderUpstreams({
       className: "w-full",
       cell: (d) => (
         <span className="grid">
-          <span className="font-mono text-[13px]">{d.upstream_model}</span>
+          <span className="font-mono text-compact">{d.upstream_model}</span>
           {d.display_name && (
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-compact text-muted-foreground">
               {d.display_name}
             </span>
           )}
@@ -202,7 +202,7 @@ function ProviderUpstreams({
             —
           </span>
         ) : (
-          <span className="font-mono text-[13px]" data-used-by={names.length}>
+          <span className="font-mono text-compact" data-used-by={names.length}>
             {names.join(", ")}
           </span>
         );
@@ -266,7 +266,7 @@ function ProviderUpstreams({
         )
       }
     >
-      <p className="pb-3 text-[13px] text-muted-foreground">
+      <p className="pb-3 text-compact text-muted-foreground">
         Models this account serves. Prices are per million tokens and set the
         cost in Usage.
       </p>

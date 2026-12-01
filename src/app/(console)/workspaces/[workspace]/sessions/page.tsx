@@ -351,6 +351,7 @@ function SessionsList() {
     <div>
       <PageHeader
         title="Sessions"
+        serifTitle
         className="flex-wrap"
         subtitle={SURFACES.sessions.blurb}
         actions={<CreateSessionButton />}
@@ -479,7 +480,7 @@ function SessionsList() {
           </Select>
           {agentOptions.error ? (
             // A silent fallback would be indistinguishable from "no agents".
-            <span className="text-[12px] text-destructive">
+            <span className="text-[0.75rem] text-destructive">
               agent options failed to load{" "}
               <button
                 type="button"
@@ -490,7 +491,7 @@ function SessionsList() {
               </button>
             </span>
           ) : agentOptions.data?.truncated ? (
-            <span className="text-[12px] text-muted-foreground">
+            <span className="text-[0.75rem] text-muted-foreground">
               options truncated at 1000 agents
             </span>
           ) : null}

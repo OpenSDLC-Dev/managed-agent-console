@@ -74,13 +74,13 @@ function Model({
         </span>
       </div>
       <h3 className="pt-3 font-mono text-lg">{alias.name}</h3>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-compact text-muted-foreground">
         {alias.display_name && <>{alias.display_name} · </>}created{" "}
         <Day iso={alias.created_at} />
       </p>
       <section className="pt-5">
-        <h4 className="text-[15px] font-medium">Routing</h4>
-        <p className="pb-2 text-[13px] text-muted-foreground">
+        <h4 className="text-section font-medium">Routing</h4>
+        <p className="pb-2 text-compact text-muted-foreground">
           Tried top to bottom. Inside a tier, traffic splits by weight across
           the upstream models that can serve the request. A failure before the
           first byte tries the next key, then the next upstream model in the
@@ -94,8 +94,8 @@ function Model({
       </section>
       <ModelRateLimits model={alias.name} />
       <section className="pt-5">
-        <h4 className="pb-1.5 text-[15px] font-medium">Model access</h4>
-        <p className="pt-2 text-[13px] text-muted-foreground">
+        <h4 className="pb-1.5 text-section font-medium">Model access</h4>
+        <p className="pt-2 text-compact text-muted-foreground">
           Owned keys follow their owner&apos;s current role. Active developer
           and admin owners can call every model within organization limits.
         </p>

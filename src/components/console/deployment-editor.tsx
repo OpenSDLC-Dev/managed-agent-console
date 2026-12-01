@@ -168,8 +168,8 @@ function Section({
   return (
     <section className="grid gap-x-8 gap-y-3 border-t py-6 first:border-t-0 first:pt-0 md:grid-cols-[220px_minmax(0,1fr)]">
       <div>
-        <h2 className="text-[15px] font-medium">{title}</h2>
-        <p className="pt-1 text-[13px] text-muted-foreground">{hint}</p>
+        <h2 className="text-section font-medium">{title}</h2>
+        <p className="pt-1 text-compact text-muted-foreground">{hint}</p>
       </div>
       <div className="min-w-0 space-y-5">{children}</div>
     </section>
@@ -599,7 +599,7 @@ export function DeploymentEditor({
                       }
                       rows={9}
                       spellCheck={false}
-                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none"
+                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-compact outline-none"
                     />
                     <p className="text-xs text-muted-foreground">
                       A non-empty array of user.message, user.define_outcome and
@@ -828,7 +828,7 @@ export function DeploymentEditor({
                 onChange={(event) => set("metadata", event.target.value)}
                 rows={4}
                 spellCheck={false}
-                className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none"
+                className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-compact outline-none"
               />
             </div>
           </details>

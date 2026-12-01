@@ -82,14 +82,14 @@ function ServiceTier() {
 }
 
 const detailFields =
-  "grid grid-cols-[min(7.75rem,46%)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2 text-xs leading-[17px]";
+  "grid grid-cols-[min(7.75rem,46%)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2 text-xs leading-4.25";
 
 function RequestDetail({ row }: { row: GatewayUsageRow }) {
   const content = useRef<HTMLDivElement>(null);
   return (
     <div ref={content} className="h-full overflow-y-auto pb-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="min-w-0 break-all text-[15px] leading-5 font-medium">
+        <h2 className="min-w-0 break-all text-section leading-5 font-medium">
           {row.model || "—"}
         </h2>
         <RequestStatus row={row} errorsOnly />
@@ -238,7 +238,7 @@ export function MessageLogs() {
             type="button"
             aria-label={row.request_id}
             title={row.request_id}
-            className="max-w-[32ch] truncate rounded font-mono text-[13px] hover:underline"
+            className="max-w-[32ch] truncate rounded font-mono text-compact hover:underline"
             onClick={(event) => {
               event.stopPropagation();
               openRow(row);

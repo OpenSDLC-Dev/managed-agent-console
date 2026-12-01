@@ -1,5 +1,10 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// Classify the Console type scale as font sizes alongside Tailwind's defaults.
+const twMerge = extendTailwindMerge({
+  extend: { theme: { text: ["fine", "compact", "section", "title"] } },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

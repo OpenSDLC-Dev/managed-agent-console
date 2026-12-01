@@ -3,11 +3,13 @@ import { cn } from "@/lib/utils";
 export function PageHeader({
   title,
   subtitle,
+  serifTitle,
   actions,
   className,
 }: {
   title: string;
   subtitle?: string;
+  serifTitle?: boolean;
   actions?: React.ReactNode;
   className?: string;
 }) {
@@ -16,8 +18,14 @@ export function PageHeader({
       className={cn("flex items-start justify-between gap-4 pb-5", className)}
     >
       <div>
-        {/* Reference: 22px / 500 / 28px (docs/design-reference.md) */}
-        <h1 className="text-[22px] font-medium leading-7 text-foreground">
+        <h1
+          className={cn(
+            "text-foreground",
+            serifTitle
+              ? "console-page-title"
+              : "text-title leading-7 font-medium",
+          )}
+        >
           {title}
         </h1>
         {subtitle && (

@@ -216,7 +216,7 @@ export function PlaygroundTemplates({
               <span className="font-medium">{template.title}</span>
               <span
                 id={`playground-template-${index}-details`}
-                className="grow text-[13px] leading-5 text-muted-foreground"
+                className="grow text-compact leading-5 text-muted-foreground"
               >
                 {template.description}
               </span>

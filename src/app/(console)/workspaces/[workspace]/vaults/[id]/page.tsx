@@ -218,13 +218,13 @@ export default function VaultDetailPage({
       </DetailSection>
       <DetailSection title="Credentials">
         <div className="flex items-center justify-between gap-4 pb-3">
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-compact text-muted-foreground">
             Secrets are write-only on the platform — this view can never show
             them. Archiving a vault purges every credential&apos;s sealed
             secret.
           </p>
           <div className="flex shrink-0 items-center gap-3">
-            <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            <label className="flex items-center gap-2 text-compact text-muted-foreground">
               <input
                 type="checkbox"
                 checked={showArchived}
@@ -239,8 +239,8 @@ export default function VaultDetailPage({
           <p
             className={
               notice.failed
-                ? "pb-2 text-[13px] text-destructive"
-                : "pb-2 text-[13px]"
+                ? "pb-2 text-compact text-destructive"
+                : "pb-2 text-compact"
             }
             data-testid="credential-notice"
           >

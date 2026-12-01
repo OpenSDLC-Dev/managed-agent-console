@@ -92,7 +92,7 @@ export default function MemoryDetailPage({
             {item.content_size_bytes.toLocaleString()} bytes
           </Field>
           <Field label="SHA-256">
-            <span className="break-all font-mono text-[12px]">
+            <span className="break-all font-mono text-[0.75rem]">
               {item.content_sha256}
             </span>
           </Field>
@@ -105,7 +105,7 @@ export default function MemoryDetailPage({
         </FieldList>
       </DetailSection>
       <DetailSection title="Content" testId="memory-content">
-        <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg border bg-card p-4 font-mono text-[13px] leading-relaxed">
+        <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg border bg-card p-4 font-mono text-compact leading-relaxed">
           {item.content ?? ""}
         </pre>
       </DetailSection>

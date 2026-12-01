@@ -203,7 +203,7 @@ function MetricCard({
         <div id={summaryId} className="min-w-0">
           <div
             data-value={amount}
-            className="text-[22px] leading-7 font-medium tabular-nums"
+            className="text-title leading-7 font-medium tabular-nums"
           >
             {format(amount ?? null)}
           </div>

@@ -45,7 +45,7 @@ export function DataTable<T>({
                 key={column.key}
                 className={cn(
                   // Reference: 13px/500, #52514E, 32px header row.
-                  "h-8 text-[13px] font-medium text-muted-foreground",
+                  "h-8 text-compact font-medium text-muted-foreground",
                   column.className,
                 )}
               >

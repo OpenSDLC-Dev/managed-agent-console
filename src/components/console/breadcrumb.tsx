@@ -10,7 +10,7 @@ export function Breadcrumb({
   return (
     <nav
       aria-label="Breadcrumb"
-      className="pb-3 text-[13px] text-muted-foreground"
+      className="pb-3 text-compact text-muted-foreground"
     >
       <Link href={parent.href} className="hover:text-foreground">
         {parent.label}

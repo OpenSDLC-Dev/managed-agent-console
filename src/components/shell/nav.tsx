@@ -301,7 +301,7 @@ export function Nav({ mobile = false }: { mobile?: boolean }) {
           )}
           {sections.map(({ heading, groups }) => (
             <div key={heading} className="flex flex-col">
-              <h2 className="mb-2 px-2 text-xs leading-[17px] text-muted-foreground">
+              <h2 className="mb-2 px-2 text-xs leading-4.25 text-muted-foreground">
                 {heading}
               </h2>
               {groups.map((group) => {

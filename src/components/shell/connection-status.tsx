@@ -129,7 +129,7 @@ export function ConnectionStatus({
       <div className="mt-1 wrap-anywhere">
         {error.message}
         {error.requestId && (
-          <span className="block font-mono text-[11px]">
+          <span className="block font-mono text-fine">
             request-id: {error.requestId}
           </span>
         )}

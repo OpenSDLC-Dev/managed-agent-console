@@ -228,8 +228,10 @@ export function PlaygroundResponse({
   const seconds = reply && (reply.durationMs / 1000).toFixed(1);
   return (
     <>
-      <div className="flex h-[50px] shrink-0 items-center justify-between gap-2 border-b px-5">
-        <h2 className="text-sm font-semibold">See your response</h2>
+      <div className="flex min-h-12.5 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-5 py-1">
+        <h2 className="text-section leading-5 font-medium">
+          See your response
+        </h2>
         <PlaygroundViewSwitch
           label="Response view"
           value={view}

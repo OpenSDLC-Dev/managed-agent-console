@@ -41,7 +41,7 @@ const COLUMNS: Column<Agent>[] = [
   {
     key: "model",
     header: "Model",
-    cell: (a) => <span className="font-mono text-[13px]">{a.model.id}</span>,
+    cell: (a) => <span className="font-mono text-compact">{a.model.id}</span>,
   },
   {
     key: "status",

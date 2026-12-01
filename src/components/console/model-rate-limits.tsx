@@ -62,7 +62,7 @@ function Limits({ model, admin }: { model: string; admin: boolean }) {
   return (
     <section className="pt-5">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-[15px] font-medium">Organization limits</h4>
+        <h4 className="text-section font-medium">Organization limits</h4>
         {admin && query.isSuccess && (
           <Button
             size="sm"
@@ -74,7 +74,7 @@ function Limits({ model, admin }: { model: string; admin: boolean }) {
           </Button>
         )}
       </div>
-      <p className="py-2 text-[13px] text-muted-foreground">
+      <p className="py-2 text-compact text-muted-foreground">
         {model === "*"
           ? "All names matched by * share these limits."
           : "All keys, protocols and upstreams share this model's limits."}
@@ -84,7 +84,7 @@ function Limits({ model, admin }: { model: string; admin: boolean }) {
       ) : query.isPending ? (
         <ListSkeleton />
       ) : (
-        <dl className="grid gap-1 text-[13px]">
+        <dl className="grid gap-1 text-compact">
           {FIELDS.map(([field, label]) => (
             <div key={field} className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{label}</dt>

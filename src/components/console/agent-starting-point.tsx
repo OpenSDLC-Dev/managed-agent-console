@@ -186,7 +186,7 @@ export function AgentStartingPoint({
                     )}
                   >
                     <span className="font-medium">{name}</span>
-                    <span className="text-[13px] leading-5 text-muted-foreground">
+                    <span className="text-compact leading-5 text-muted-foreground">
                       {starter?.description ??
                         "Start from scratch with the core toolset and a general-purpose prompt."}
                     </span>

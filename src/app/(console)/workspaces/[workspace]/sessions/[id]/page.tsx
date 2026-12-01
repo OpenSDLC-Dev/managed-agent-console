@@ -628,7 +628,7 @@ function SessionWorkspace({ id }: { id: string }) {
                       aria-pressed={tab === key}
                       onClick={() => setTab(key)}
                       className={cn(
-                        "h-6 rounded-md px-2.5 text-[13px]",
+                        "h-6 rounded-md px-2.5 text-compact",
                         tab === key
                           ? "bg-secondary font-medium"
                           : "text-muted-foreground hover:bg-secondary/50",
@@ -644,7 +644,7 @@ function SessionWorkspace({ id }: { id: string }) {
                       key={key}
                       onClick={() => setFilter(key)}
                       className={cn(
-                        "h-7 rounded-full border px-3 text-[13px]",
+                        "h-7 rounded-full border px-3 text-compact",
                         filter === key
                           ? "border-transparent bg-primary text-primary-foreground"
                           : "text-muted-foreground hover:bg-secondary",

@@ -10,7 +10,7 @@ export function CredentialAuthSummary({ auth }: { auth: CredentialAuth }) {
   switch (auth.type) {
     case "mcp_oauth":
       return (
-        <div className="space-y-0.5 text-[13px]">
+        <div className="space-y-0.5 text-compact">
           <div className="font-mono">{auth.mcp_server_url}</div>
           <div className="text-muted-foreground">
             {auth.refresh ? "auto-refresh" : "no refresh"} · expires{" "}
@@ -19,10 +19,12 @@ export function CredentialAuthSummary({ auth }: { auth: CredentialAuth }) {
         </div>
       );
     case "static_bearer":
-      return <div className="font-mono text-[13px]">{auth.mcp_server_url}</div>;
+      return (
+        <div className="font-mono text-compact">{auth.mcp_server_url}</div>
+      );
     case "environment_variable":
       return (
-        <div className="space-y-0.5 text-[13px]">
+        <div className="space-y-0.5 text-compact">
           <div className="font-mono">{auth.secret_name}</div>
           <div className="text-muted-foreground">
             {auth.networking.type === "unrestricted"
@@ -43,7 +45,7 @@ export function CredentialAuthSummary({ auth }: { auth: CredentialAuth }) {
 
 export function AuthTypeBadge({ auth }: { auth: CredentialAuth }) {
   return (
-    <Badge variant="outline" className="font-mono text-[11px] font-normal">
+    <Badge variant="outline" className="font-mono text-fine font-normal">
       {auth.type}
     </Badge>
   );

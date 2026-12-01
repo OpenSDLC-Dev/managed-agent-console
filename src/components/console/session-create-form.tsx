@@ -40,7 +40,7 @@ function ManageLink({ href, children }: { href: string; children: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-[13px] text-foreground/80 underline-offset-2 hover:underline"
+      className="text-compact text-foreground/80 underline-offset-2 hover:underline"
     >
       {children}
     </Link>
@@ -267,7 +267,7 @@ export function SessionCreateForm({
               </div>
             )}
           </div>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-[0.75rem] text-muted-foreground">
             Vault bindings are immutable once the session exists.
           </p>
         </div>

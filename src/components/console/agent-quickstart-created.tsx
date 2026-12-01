@@ -211,7 +211,7 @@ export function CreatedAgent({ id }: { id: string }) {
         <section>
           <h2 className="text-sm font-semibold">Resources</h2>
           {!environment && !session ? (
-            <p className="mt-1 text-[13px] text-muted-foreground">
+            <p className="mt-1 text-compact text-muted-foreground">
               Track the environment and session as they’re configured.
             </p>
           ) : (

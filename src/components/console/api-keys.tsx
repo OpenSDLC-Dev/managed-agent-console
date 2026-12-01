@@ -174,7 +174,7 @@ function RevealKeyDialog({
         </DialogHeader>
         <pre
           data-testid="revealed-api-key"
-          className="min-w-0 rounded-md border bg-secondary/40 p-3 font-mono text-[12px] break-all whitespace-pre-wrap"
+          className="min-w-0 rounded-md border bg-secondary/40 p-3 font-mono text-[0.75rem] break-all whitespace-pre-wrap"
         >
           {secret}
         </pre>
@@ -463,7 +463,7 @@ export function KeyCreation({
               }}
             >
               <DialogHeader>
-                <DialogTitle className="text-[15px]">
+                <DialogTitle className="text-section">
                   Create API key
                 </DialogTitle>
                 <DialogDescription className="sr-only">
@@ -496,7 +496,7 @@ export function KeyCreation({
                   {choice === "never" && (
                     <p
                       data-testid="never-expires-warning"
-                      className="text-[13px] text-destructive"
+                      className="text-compact text-destructive"
                     >
                       No time limit. Disabling or deleting this key, or
                       deactivating its owner, revokes access.
@@ -522,7 +522,7 @@ export function KeyCreation({
                       </p>
                       <p className="text-muted-foreground">Service account</p>
                     </div>
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-compact text-muted-foreground">
                       Requests with this key inherit the service account’s
                       access.
                     </p>
@@ -575,7 +575,7 @@ export function KeyCreation({
                     </NativeSelect>
                     <p
                       id="key-owner-description"
-                      className="text-[13px] text-muted-foreground"
+                      className="text-compact text-muted-foreground"
                     >
                       {owner === session?.id
                         ? "Requests with this key act as you. Deactivating your account revokes access."
@@ -584,13 +584,13 @@ export function KeyCreation({
                     {accounts.isFetching && (
                       <p
                         role="status"
-                        className="text-[13px] text-muted-foreground"
+                        className="text-compact text-muted-foreground"
                       >
                         Loading service accounts…
                       </p>
                     )}
                     {accounts.error && (
-                      <p role="alert" className="text-[13px] text-destructive">
+                      <p role="alert" className="text-compact text-destructive">
                         {accounts.error.message}
                       </p>
                     )}
@@ -634,13 +634,13 @@ export function KeyCreation({
                   </NativeSelect>
                   <p
                     id="key-scope-description"
-                    className="text-[13px] text-muted-foreground"
+                    className="text-compact text-muted-foreground"
                   >
                     This key belongs to the selected workspace.
                   </p>
                 </div>
                 {error && (
-                  <p className="text-[13px] text-destructive" role="alert">
+                  <p className="text-compact text-destructive" role="alert">
                     {error instanceof Error ? error.message : "Request failed"}
                     {error instanceof PlatformError && error.requestId && (
                       <>

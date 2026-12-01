@@ -110,7 +110,7 @@ function Tile({
       ref={id ? revealUsageAnchor : undefined}
       className="scroll-mt-16 rounded-lg border bg-card px-3 py-2.5"
     >
-      <div className="text-[12.5px] text-muted-foreground">{label}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
       <div
         className="text-xl font-medium tabular-nums"
         {...Object.fromEntries(
@@ -214,6 +214,7 @@ function UsageOverview() {
     <div>
       <PageHeader
         title="Usage"
+        serifTitle
         subtitle={`${SURFACES.usage.blurb} Days are UTC.`}
         className="flex-wrap"
         actions={
@@ -320,7 +321,7 @@ function UsageOverview() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm" data-by={by}>
                 <thead>
-                  <tr className="border-b text-left text-[13px] text-muted-foreground">
+                  <tr className="border-b text-left text-compact text-muted-foreground">
                     <th className="py-2 pr-3 font-normal">
                       {BY.find(([v]) => v === by)![1]}
                     </th>
@@ -345,7 +346,7 @@ function UsageOverview() {
                       <td
                         className={cn(
                           "py-2 pr-3",
-                          by !== "principal_id" && "font-mono text-[13px]",
+                          by !== "principal_id" && "font-mono text-compact",
                         )}
                       >
                         {groupName(g.id)}
