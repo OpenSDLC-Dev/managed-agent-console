@@ -419,7 +419,7 @@ export function PlaygroundTools({
                     <Label htmlFor={`${prefix}-description`}>Description</Label>
                     <textarea
                       id={`${prefix}-description`}
-                      className="w-full resize-y rounded-lg bg-muted/70 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+                      className="w-full resize-y rounded-lg bg-muted/70 px-3 py-2 text-sm"
                       rows={2}
                       placeholder="What this tool does and when to use it"
                       value={
@@ -447,7 +447,7 @@ export function PlaygroundTools({
                       aria-describedby={`${prefix}-hint`}
                       rows={7}
                       spellCheck={false}
-                      className="w-full resize-y rounded-lg border bg-muted/40 p-3 font-mono text-xs focus-visible:outline-2 focus-visible:outline-ring aria-invalid:border-destructive-surface"
+                      className="w-full resize-y rounded-lg border bg-muted/40 p-3 font-mono text-xs aria-invalid:border-destructive-surface"
                     />
                     <p
                       id={`${prefix}-hint`}

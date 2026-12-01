@@ -475,7 +475,7 @@ export function KeyCreation({
                   <Label htmlFor="api-key-name">Name</Label>
                   <Input
                     id="api-key-name"
-                    className="h-7 border-transparent bg-muted focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500/20 dark:bg-muted dark:focus-visible:border-blue-400"
+                    className="h-7 border-transparent bg-muted dark:bg-muted"
                     value={name}
                     disabled={pending}
                     autoFocus

@@ -1554,6 +1554,21 @@ export const SURFACES: Surface[] = [
     },
   },
   {
+    id: "messages-playground-schema-focus",
+    route: "/workspaces/default/playground",
+    fixture: "focused input schema of the custom weather tool",
+    description:
+      "Single focus line around the editable, syntax-highlighted schema.",
+    setup: async (page) => {
+      await openMessages(page, "/workspaces/default/playground");
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: "Custom tool", exact: true })
+        .click();
+      await page.getByLabel("Input schema").click();
+    },
+  },
+  {
     id: "messages-playground-settings",
     route: "/workspaces/default/playground",
     fixture:

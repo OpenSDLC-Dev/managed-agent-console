@@ -56,7 +56,7 @@ export function VaultEditor({ vault }: { vault: Vault }) {
         <Label htmlFor="vault-metadata">Metadata (JSON object)</Label>
         <textarea
           id="vault-metadata"
-          className="min-h-36 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="min-h-36 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none"
           value={metadata}
           onChange={(event) => setMetadata(event.target.value)}
         />

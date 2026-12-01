@@ -62,7 +62,7 @@ export function MemoryEditor({
         <Label htmlFor="memory-content">Content</Label>
         <textarea
           id="memory-content"
-          className="min-h-80 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="min-h-80 w-full rounded-lg border bg-transparent px-3 py-2 font-mono text-sm outline-none"
           value={content}
           onChange={(event) => setContent(event.target.value)}
         />

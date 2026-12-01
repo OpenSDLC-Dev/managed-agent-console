@@ -599,7 +599,7 @@ export function DeploymentEditor({
                       }
                       rows={9}
                       spellCheck={false}
-                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none focus-visible:border-ring"
+                      className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none"
                     />
                     <p className="text-xs text-muted-foreground">
                       A non-empty array of user.message, user.define_outcome and
@@ -828,7 +828,7 @@ export function DeploymentEditor({
                 onChange={(event) => set("metadata", event.target.value)}
                 rows={4}
                 spellCheck={false}
-                className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none focus-visible:border-ring"
+                className="w-full rounded-lg border bg-transparent p-2.5 font-mono text-[13px] outline-none"
               />
             </div>
           </details>
