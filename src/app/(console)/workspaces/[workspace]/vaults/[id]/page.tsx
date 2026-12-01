@@ -217,13 +217,13 @@ export default function VaultDetailPage({
         </FieldList>
       </DetailSection>
       <DetailSection title="Credentials">
-        <div className="flex items-center justify-between gap-4 pb-3">
-          <p className="text-compact text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-3">
+          <p className="min-w-0 flex-[1_1_20rem] text-compact text-muted-foreground">
             Secrets are write-only on the platform — this view can never show
             them. Archiving a vault purges every credential&apos;s sealed
             secret.
           </p>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-compact text-muted-foreground">
               <input
                 type="checkbox"

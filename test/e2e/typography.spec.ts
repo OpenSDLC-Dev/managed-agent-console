@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { grantDashboardModelDiscovery } from "./dashboard-fixture";
 import { signIn } from "./sign-in";
 
@@ -6,6 +6,41 @@ test.beforeEach(async ({ request }) => {
   expect((await request.post("http://127.0.0.1:18080/__reset")).ok()).toBe(
     true,
   );
+});
+
+test("vault controls, key account types and model routing shares fit with large text", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+  await signIn(page, "/workspaces/default/vaults/vlt_github00000000000001");
+  const add = page.getByRole("button", { name: "Add credential", exact: true });
+  await expect(add).toBeVisible();
+  expect
+    .soft(await add.evaluate((el) => el.getBoundingClientRect().right))
+    .toBeLessThanOrEqual(390);
+
+  async function textOverhang(label: Locator) {
+    await expect(label).toBeVisible();
+    return label.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const ink = range.getBoundingClientRect();
+      const cell = el.getBoundingClientRect();
+      return Math.max(ink.right - cell.right, cell.left - ink.left);
+    });
+  }
+  await page.goto("/settings/keys");
+  const account = page
+    .locator('[data-owner-type="service_account_actor"]')
+    .getByText("Service account", { exact: true });
+  expect.soft(await textOverhang(account)).toBeLessThanOrEqual(1);
+  await page.goto("/models?model=agent-default");
+  await page.getByRole("button", { name: "Edit routing", exact: true }).click();
+  const share = page.getByRole("dialog").locator('[data-share="1"]').first();
+  expect.soft(await textOverhang(share)).toBeLessThanOrEqual(1);
 });
 
 test("Usage keeps its type hierarchy at the browser's preferred font size", async ({

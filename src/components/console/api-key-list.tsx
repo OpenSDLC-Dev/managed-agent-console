@@ -328,9 +328,12 @@ export function ApiKeysTable({
             )}
           </div>
           <div className="mt-8">
-            <Table className="min-w-[620px] table-fixed" aria-label="API keys">
+            <Table
+              className="min-w-[38.75rem] table-fixed"
+              aria-label="API keys"
+            >
               <colgroup>
-                <col className="w-[32%] lg:w-[272px]" />
+                <col className="w-[32%] lg:w-[17rem]" />
                 <col className="w-[25%]" />
                 <col className="w-[18%]" />
                 <col />

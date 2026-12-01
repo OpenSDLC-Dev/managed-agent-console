@@ -24,6 +24,7 @@ import {
 import type { GatewayAlias, GatewayKind } from "@/lib/platform/types";
 import { percent, tierLabel, tiers } from "./model-routing";
 import { wireInteger } from "@/lib/platform/http";
+import { cn } from "@/lib/utils";
 
 const KINDS: GatewayKind[] = ["chat", "embedding", "rerank"];
 
@@ -207,7 +208,7 @@ export function ModelDialog({
             return (
               <div
                 key={t}
-                className="rounded-lg border px-3 py-2"
+                className="@container min-w-0 rounded-lg border px-3 py-2"
                 data-priority={t}
               >
                 <div className="flex items-baseline justify-between pb-1.5">
@@ -223,11 +224,14 @@ export function ModelDialog({
                   return (
                     <div
                       key={i}
-                      className="grid grid-cols-[minmax(0,1fr)_72px_44px_32px] items-center gap-2 py-1"
+                      className="grid grid-cols-[minmax(0,1fr)_2.75rem_2rem] items-center gap-2 py-1 @min-[24rem]:grid-cols-[minmax(0,1fr)_4.5rem_2.75rem_2rem]"
                     >
                       <NativeSelect
                         aria-label={label}
-                        className="h-9 min-w-0 rounded-md border bg-transparent px-3 font-mono text-sm"
+                        className={cn(
+                          "col-span-full h-9 min-w-0 rounded-md border bg-transparent px-3 font-mono text-sm",
+                          !single && "@min-[24rem]:col-span-1",
+                        )}
                         disabled={fixed}
                         value={row.deployment_id}
                         onChange={(e) =>
@@ -253,9 +257,7 @@ export function ModelDialog({
                             </option>
                           ))}
                       </NativeSelect>
-                      {single ? (
-                        <span className="col-span-3" />
-                      ) : (
+                      {!single && (
                         <>
                           <Input
                             aria-label={`${label} weight`}
