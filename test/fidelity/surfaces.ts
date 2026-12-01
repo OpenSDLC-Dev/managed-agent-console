@@ -1841,11 +1841,16 @@ export const SURFACES: Surface[] = [
   {
     id: "usage-chart-tooltip",
     route: "/usage",
-    fixture: "the latest day's bar, hovered",
-    description: "A bar's hover answer: its UTC day and its cost.",
+    fixture: "a populated date near the chart's right edge",
+    description:
+      "The highlighted UTC day has a side card with legend colors, grouped costs and the daily total.",
     setup: async (page) => {
       await page.locator("table[data-by]").waitFor();
-      await page.getByRole("listitem").last().hover();
+      await page
+        .getByRole("list", { name: "Cost per day" })
+        .getByRole("listitem")
+        .last()
+        .hover();
       await page.getByRole("tooltip").waitFor();
     },
   },

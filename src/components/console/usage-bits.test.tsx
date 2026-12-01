@@ -124,12 +124,18 @@ describe("CostChart", () => {
     render(<CostChart series={series} days={days} />);
     const bar = screen.getAllByRole("listitem")[1];
     fireEvent.mouseEnter(bar);
-    expect(screen.getByRole("tooltip")).toHaveTextContent(
-      `${dayLabel("2026-10-14")} · ${costText(42.5)}`,
+    const tip = screen.getByRole("tooltip");
+    expect(tip.querySelector("time")).toHaveAttribute("datetime", days[1].day);
+    expect(tip.querySelector("tfoot data")).toHaveAttribute(
+      "value",
+      String(days[1].cost),
     );
     fireEvent.mouseLeave(bar.parentElement!);
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.focus(bar);
-    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    expect(bar).toHaveAttribute(
+      "aria-describedby",
+      screen.getByRole("tooltip").id,
+    );
   });
 });
