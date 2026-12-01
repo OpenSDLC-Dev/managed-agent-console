@@ -55,10 +55,7 @@ for (const scheme of ["light", "dark"] as const) {
       await rgb(sessions.locator("[data-day] i").first(), "backgroundColor"),
     );
     await page.goto("/usage");
-    const chart = page
-      .getByRole("list", { name: "Cost per day" })
-      .locator("..")
-      .locator("..");
+    const chart = page.getByRole("figure", { name: "Cost per day" });
     const legend = chart.getByLabel("Cost series").locator("i[data-series]");
     await expect(legend.first()).toBeVisible();
     const swatches = await Promise.all(

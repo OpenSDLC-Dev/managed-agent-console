@@ -99,6 +99,16 @@ test("a full date column reveals its breakdown beside the column at either chart
     await page.keyboard.press("Escape");
     await expect(tip).toBeHidden();
   }
+  const middle = days.nth(15);
+  await middle.hover();
+  const lane = (await middle.boundingBox())!;
+  const card = (await tip.boundingBox())!;
+  expect(card.y).toBeGreaterThan(lane.y + lane.height);
+  await tip.hover();
+  await expect(tip.locator("time")).toHaveAttribute(
+    "datetime",
+    (await middle.getAttribute("data-day"))!,
+  );
 });
 
 // The grouped table scrolls on a phone instead of widening the page

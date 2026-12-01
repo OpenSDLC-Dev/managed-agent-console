@@ -1855,6 +1855,23 @@ export const SURFACES: Surface[] = [
     },
   },
   {
+    id: "usage-chart-tooltip-narrow",
+    route: "/usage",
+    viewportOnly: true,
+    fixture: "a middle date at phone width",
+    description:
+      "The cost card fits below the date axis when neither side of the highlighted day has room.",
+    setup: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const day = page
+        .getByRole("list", { name: "Cost per day" })
+        .getByRole("listitem")
+        .nth(15);
+      await day.hover();
+      await page.getByRole("tooltip").hover();
+    },
+  },
+  {
     id: "usage-requests",
     route: "/usage/requests",
     fixture: "4 ledger rows: a session, an embedding, a 429 and a 502",
