@@ -55,10 +55,7 @@ for (const scheme of ["light", "dark"] as const) {
       await rgb(sessions.locator("[data-day] i").first(), "backgroundColor"),
     );
     await page.goto("/usage");
-    const chart = page
-      .getByRole("list", { name: "Cost per day" })
-      .locator("..")
-      .locator("..");
+    const chart = page.getByRole("figure", { name: "Cost per day" });
     const legend = chart.getByLabel("Cost series").locator("i[data-series]");
     await expect(legend.first()).toBeVisible();
     const swatches = await Promise.all(
@@ -81,13 +78,23 @@ for (const scheme of ["light", "dark"] as const) {
     const focused = costs.nth(1);
     await expect(focused).toBeFocused();
     const tooltip = chart.getByRole("tooltip");
-    const focusedValue = await tooltip.innerText();
+    for (const [i, color] of swatches.entries()) {
+      expect(
+        await rgb(tooltip.locator("tbody tr i").nth(i), "backgroundColor"),
+      ).toEqual(color);
+    }
+    const tooltipDay = tooltip.locator("time");
+    const focusedDay = (await focused.getAttribute("data-day"))!;
+    await expect(tooltipDay).toHaveAttribute("datetime", focusedDay);
     await costs.last().hover();
-    await expect(tooltip).not.toHaveText(focusedValue);
+    await expect(tooltipDay).toHaveAttribute(
+      "datetime",
+      (await costs.last().getAttribute("data-day"))!,
+    );
     await expect(focused).toHaveCSS("outline-style", "solid");
     await expect(focused).toHaveCSS("outline-width", "2px");
     await chart.locator("figcaption").hover();
-    await expect(tooltip).toHaveText(focusedValue);
+    await expect(tooltipDay).toHaveAttribute("datetime", focusedDay);
     const totals = () =>
       costs.evaluateAll((nodes) =>
         nodes.map((n) => n.getAttribute("data-cost")),

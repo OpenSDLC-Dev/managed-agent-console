@@ -34,6 +34,7 @@ format. This file holds the **cycle in progress**; released cycles are filed und
 
 ### Changed
 
+- Hover or focus a day in the Usage cost chart to see the UTC date, every legend group's cost and the daily total. The card sits beside the highlighted day or below the date axis when space is tight.
 - Spending & usage labels its destination **API usage**. Usage filters show their label and value together. Dropdowns throughout the Console leave room for the arrow and selection mark, including on narrow screens.
 
 - **Breaking page URL change.** Agents, Messages, Playground, Resources and Dreams now open under `/workspaces/default/`. Organization keys, members and service accounts open under `/settings/`. Replace bookmarks to the retired flat pages, which return HTTP 404.

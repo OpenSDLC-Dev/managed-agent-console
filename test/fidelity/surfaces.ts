@@ -1841,12 +1841,34 @@ export const SURFACES: Surface[] = [
   {
     id: "usage-chart-tooltip",
     route: "/usage",
-    fixture: "the latest day's bar, hovered",
-    description: "A bar's hover answer: its UTC day and its cost.",
+    fixture: "a populated date near the chart's right edge",
+    description:
+      "The highlighted UTC day has a side card with legend colors, grouped costs and the daily total.",
     setup: async (page) => {
       await page.locator("table[data-by]").waitFor();
-      await page.getByRole("listitem").last().hover();
+      await page
+        .getByRole("list", { name: "Cost per day" })
+        .getByRole("listitem")
+        .last()
+        .hover();
       await page.getByRole("tooltip").waitFor();
+    },
+  },
+  {
+    id: "usage-chart-tooltip-narrow",
+    route: "/usage",
+    viewportOnly: true,
+    fixture: "a middle date at phone width",
+    description:
+      "The cost card fits below the date axis when neither side of the highlighted day has room.",
+    setup: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const day = page
+        .getByRole("list", { name: "Cost per day" })
+        .getByRole("listitem")
+        .nth(15);
+      await day.hover();
+      await page.getByRole("tooltip").hover();
     },
   },
   {

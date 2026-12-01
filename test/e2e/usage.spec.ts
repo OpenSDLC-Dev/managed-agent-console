@@ -57,6 +57,72 @@ test("follow a request to its session, and filter the ledger by one", async ({
   await expect(rows.first()).toHaveAttribute("data-status", "502");
 });
 
+test("a full date column reveals its breakdown beside the column at either chart edge", async ({
+  page,
+}) => {
+  await signIn(page, "/usage");
+  const plot = page.getByRole("list", { name: "Cost per day" });
+  const days = plot.getByRole("listitem");
+  const tip = page.getByRole("tooltip");
+  await expect(days).toHaveCount(30);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 880 });
+    for (const side of ["first", "last"] as const) {
+      const day = side === "first" ? days.first() : days.last();
+      // The top corner is outside the actual bar, including on an empty day.
+      await day.hover({ position: { x: 1, y: 2 } });
+      await expect(tip.locator("time")).toHaveAttribute(
+        "datetime",
+        (await day.getAttribute("data-day"))!,
+      );
+      await expect(tip.locator("tfoot data")).toHaveAttribute(
+        "value",
+        (await day.getAttribute("data-cost"))!,
+      );
+      const lane = (await day.boundingBox())!;
+      const card = (await tip.boundingBox())!;
+      const bounds = (await plot.boundingBox())!;
+      expect(card.y).toBeCloseTo(lane.y, 0);
+      expect(card.x).toBeGreaterThanOrEqual(bounds.x - 1);
+      expect(card.x + card.width).toBeLessThanOrEqual(
+        bounds.x + bounds.width + 1,
+      );
+      if (side === "first")
+        expect(card.x).toBeGreaterThanOrEqual(lane.x + lane.width - 1);
+      else expect(card.x + card.width).toBeLessThanOrEqual(lane.x + 1);
+      await expect(day).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(days.nth(1)).toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)",
+      );
+      // Read the side card, then reach the next covered day at the baseline.
+      await page.mouse.move(card.x + card.width / 2, card.y + 16);
+      await expect(tip.locator("time")).toHaveAttribute(
+        "datetime",
+        (await day.getAttribute("data-day"))!,
+      );
+      const neighbor = side === "first" ? days.nth(1) : days.nth(28);
+      await neighbor.hover({ position: { x: 1, y: lane.height - 2 } });
+      await expect(tip.locator("time")).toHaveAttribute(
+        "datetime",
+        (await neighbor.getAttribute("data-day"))!,
+      );
+    }
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
+  }
+  const middle = days.nth(15);
+  await middle.hover();
+  const lane = (await middle.boundingBox())!;
+  const card = (await tip.boundingBox())!;
+  expect(card.y).toBeGreaterThan(lane.y + lane.height);
+  await tip.hover();
+  await expect(tip.locator("time")).toHaveAttribute(
+    "datetime",
+    (await middle.getAttribute("data-day"))!,
+  );
+});
+
 // The grouped table scrolls on a phone instead of widening the page
 // (PR #223 review).
 test("probe: the overview fits a phone's width", async ({ page }) => {

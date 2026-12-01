@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { chartSeriesColor } from "@/lib/chart-colors";
 import { cn } from "@/lib/utils";
 import { costText, dayLabel } from "./usage-bits";
@@ -42,6 +42,52 @@ export function CostChart({
   const [hoveredDay, setHoveredDay] = useState<string>();
   const [focusedDay, setFocusedDay] = useState<string>();
   const active = days.findIndex((d) => d.day === (hoveredDay ?? focusedDay));
+  const day = days[active];
+  const tooltipId = useId();
+  const plotRef = useRef<HTMLDivElement>(null);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const plot = plotRef.current;
+    const column = columnRef.current;
+    const tip = tooltipRef.current;
+    if (!plot || !column || !tip) return;
+    const position = () => {
+      const bounds = plot.getBoundingClientRect();
+      const lane = column.getBoundingClientRect();
+      const { width, height } = tip.getBoundingClientRect();
+      const before = lane.left - bounds.left;
+      const after = bounds.right - lane.right;
+      // Leave a strip at the baseline to reach days behind a side card.
+      const below =
+        Math.max(before, after) < width || height + 24 > bounds.height;
+      tip.toggleAttribute("data-below", below);
+      if (below) {
+        const centered = before + (lane.width - width) / 2;
+        tip.style.left = `${Math.max(0, Math.min(centered, bounds.width - width))}px`;
+      } else {
+        tip.style.left = `${after >= width ? lane.right - bounds.left : before - width}px`;
+      }
+    };
+    position();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(position);
+    observer.observe(plot);
+    observer.observe(tip);
+    return () => observer.disconnect();
+  }, [active, days.length]);
+  const open = active >= 0;
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setHoveredDay(undefined);
+        setFocusedDay(undefined);
+      }
+    }
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [open]);
   // A positive stack cannot show a credit. Mark that day's net and keep each
   // signed contribution in the accessible label and tooltip.
   const netBars = days.map((day) => day.parts.some((value) => value < 0));
@@ -67,115 +113,150 @@ export function CostChart({
       <figcaption className="pb-1 text-[13px] font-medium">
         Cost per day
       </figcaption>
-      <div className="relative mt-2 h-[170px] pl-10">
-        {/* Recessive grid: hairlines and muted labels behind the bars. */}
-        {ticks.map((t) => (
-          <div
-            key={t}
-            className="absolute right-0 left-10 border-t border-border/60"
-            style={{
-              bottom: `calc(22px + ${(t / top) * 100}% - ${(t / top) * 22}px)`,
-            }}
-            aria-hidden
-          >
-            <span className="absolute -top-2 -left-10 w-8 text-right text-[11px] text-muted-foreground tabular-nums">
-              {t.toFixed(decimals)}
-            </span>
-          </div>
-        ))}
-        <div
-          role="list"
-          aria-label="Cost per day"
-          className="absolute inset-0 bottom-[22px] left-10 flex items-end gap-[2px]"
-          onMouseLeave={() => setHoveredDay(undefined)}
-        >
-          {days.map((d, i) => (
+      <div
+        className="relative mt-2 mb-7 ml-10"
+        onMouseLeave={() => setHoveredDay(undefined)}
+      >
+        <div className="relative h-64">
+          {/* Recessive grid: hairlines and muted labels behind the bars. */}
+          {ticks.map((t) => (
             <div
-              key={d.day}
-              role="listitem"
-              tabIndex={0}
-              aria-label={label(i)}
-              data-day={d.day}
-              data-cost={d.cost}
-              className="relative flex h-full flex-1 items-end focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-ring"
-              onMouseEnter={() => setHoveredDay(d.day)}
-              onFocus={() => {
-                setFocusedDay(d.day);
-                setHoveredDay(undefined);
-              }}
-              onBlur={() => setFocusedDay(undefined)}
+              key={t}
+              className="absolute inset-x-0 border-t border-border/60"
+              style={{ bottom: `${(t / top) * 100}%` }}
+              aria-hidden
             >
-              <div
-                data-net-cost={netBars[i] ? d.cost : undefined}
-                className={cn(
-                  "flex w-full flex-col-reverse overflow-hidden rounded-t-[4px]",
-                  netBars[i] &&
-                    "border border-dashed border-muted-foreground bg-muted",
-                  hoveredDay === d.day &&
-                    "outline-2 outline-offset-1 outline-ring",
-                )}
-                style={{
-                  height:
-                    d.cost > 0 || netBars[i]
-                      ? `max(1px, ${(d.cost / top) * 100}%)`
-                      : 0,
-                }}
-              >
-                {!netBars[i] &&
-                  d.parts.map(
-                    (cost, j) =>
-                      cost > 0 && (
-                        <span
-                          key={j}
-                          data-series={j}
-                          data-series-cost={cost}
-                          style={{
-                            flexGrow: cost / d.cost,
-                            backgroundColor: chartSeriesColor(series[j].index),
-                          }}
-                        />
-                      ),
-                  )}
-              </div>
-              {i % every === 0 && (
-                <span
-                  className="absolute -bottom-[20px] left-1/2 -translate-x-1/2 text-[11px] whitespace-nowrap text-muted-foreground"
-                  aria-hidden
-                  data-axis-day={d.day}
-                >
-                  {dayLabel(d.day)}
-                </span>
-              )}
+              <span className="absolute -top-2 -left-10 w-8 text-right text-[11px] text-muted-foreground tabular-nums">
+                {t.toFixed(decimals)}
+              </span>
             </div>
           ))}
-        </div>
-        {active >= 0 && (
           <div
-            role="tooltip"
-            className={cn(
-              "pointer-events-none absolute z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm tabular-nums",
-              // Centred on its bar, but held inside the card at either edge.
-              active / days.length < 0.15
-                ? "translate-x-0"
-                : active / days.length > 0.85
-                  ? "-translate-x-full"
-                  : "-translate-x-1/2",
-            )}
-            style={{
-              left: `calc(40px + (100% - 40px) * ${(active + 0.5) / days.length})`,
-              top: -6,
-            }}
+            ref={plotRef}
+            role="list"
+            aria-label="Cost per day"
+            className="absolute inset-0 flex items-end"
           >
-            {dayLabel(days[active].day)} ·{" "}
-            <b className="font-medium">{costText(days[active].cost)}</b>
-            {days[active].parts.map(
-              (value, i) =>
-                value !== 0 && (
-                  <div className="max-w-64 truncate" key={i}>
-                    {series[i].name} · {costText(value)}
-                  </div>
-                ),
-            )}
+            {days.map((d, i) => (
+              <div
+                key={d.day}
+                ref={i === active ? columnRef : undefined}
+                role="listitem"
+                tabIndex={0}
+                aria-label={label(i)}
+                aria-describedby={i === active ? tooltipId : undefined}
+                data-day={d.day}
+                data-cost={d.cost}
+                className={cn(
+                  "relative flex h-full min-w-0 flex-1 items-end justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-ring",
+                  i === active && "bg-foreground/5 dark:bg-foreground/10",
+                )}
+                onMouseEnter={() => setHoveredDay(d.day)}
+                onFocus={() => {
+                  setFocusedDay(d.day);
+                  setHoveredDay(undefined);
+                }}
+                onBlur={() => setFocusedDay(undefined)}
+              >
+                <div
+                  data-net-cost={netBars[i] ? d.cost : undefined}
+                  className={cn(
+                    "flex w-[56%] max-w-12 flex-col-reverse overflow-hidden rounded-t-[4px]",
+                    netBars[i] &&
+                      "border border-dashed border-muted-foreground bg-muted",
+                  )}
+                  style={{
+                    height:
+                      d.cost > 0 || netBars[i]
+                        ? `max(1px, ${(d.cost / top) * 100}%)`
+                        : 0,
+                  }}
+                >
+                  {!netBars[i] &&
+                    d.parts.map(
+                      (cost, j) =>
+                        cost > 0 && (
+                          <span
+                            key={j}
+                            data-series={j}
+                            data-series-cost={cost}
+                            style={{
+                              flexGrow: cost / d.cost,
+                              backgroundColor: chartSeriesColor(
+                                series[j].index,
+                              ),
+                            }}
+                          />
+                        ),
+                    )}
+                </div>
+                {i % every === 0 && (
+                  <span
+                    className="absolute -bottom-[20px] left-1/2 -translate-x-1/2 text-[11px] whitespace-nowrap text-muted-foreground"
+                    aria-hidden
+                    data-axis-day={d.day}
+                  >
+                    {dayLabel(d.day)}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+        {day && (
+          <div
+            id={tooltipId}
+            ref={tooltipRef}
+            role="tooltip"
+            onMouseEnter={() => setHoveredDay(day.day)}
+            className="absolute top-0 z-10 w-max max-w-[min(100%,20rem)] rounded-lg border bg-popover p-2 text-[13px] leading-4 text-popover-foreground shadow-lg tabular-nums data-below:relative data-below:mt-7"
+          >
+            <time
+              dateTime={day.day}
+              className="mb-1 block text-xs text-muted-foreground"
+            >
+              {dayLabel(day.day)} (UTC)
+            </time>
+            <table className="w-full text-left">
+              <tbody>
+                {series.map((group, i) => (
+                  <tr key={i}>
+                    <td className="w-px pr-2">
+                      <i
+                        aria-hidden
+                        className="block size-2.5 rounded-[2px]"
+                        style={{
+                          backgroundColor: chartSeriesColor(group.index),
+                        }}
+                      />
+                    </td>
+                    <td className="w-px py-1 pr-2">
+                      <data value={day.parts[i]}>{costText(day.parts[i])}</data>
+                    </td>
+                    <th
+                      scope="row"
+                      className="font-normal wrap-anywhere text-muted-foreground"
+                    >
+                      {group.name}
+                    </th>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t">
+                <tr>
+                  <td />
+                  <td className="pt-2 pr-2">
+                    <data value={day.cost}>{costText(day.cost)}</data>
+                  </td>
+                  <th
+                    scope="row"
+                    className="pt-2 font-normal text-muted-foreground"
+                  >
+                    Total
+                  </th>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         )}
       </div>
@@ -188,7 +269,7 @@ export function CostChart({
             <span className="inline-flex min-w-0 items-center gap-1.5" key={i}>
               <i
                 data-series={i}
-                className="size-2 shrink-0 rounded-sm"
+                className="size-2.5 shrink-0 rounded-[2px]"
                 style={{ backgroundColor: chartSeriesColor(group.index) }}
               />
               <span className="break-all">{group.name}</span>
@@ -198,7 +279,7 @@ export function CostChart({
             <span className="inline-flex items-center gap-1.5">
               <i
                 aria-hidden
-                className="size-2 rounded-sm border border-dashed border-muted-foreground bg-muted"
+                className="size-2.5 rounded-[2px] border border-dashed border-muted-foreground bg-muted"
               />
               Net after credits
             </span>

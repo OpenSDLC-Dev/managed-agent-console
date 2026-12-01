@@ -249,6 +249,49 @@ describe("Usage overview", () => {
     );
   });
 
+  it("shows the UTC day, every legend group and a separate daily total on hover", async () => {
+    vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
+    window.history.replaceState(null, "", "/usage?range=7");
+    const rows = [
+      { ...daily[0], day: "2026-11-22", alias: "deepseek-flash", cost: 0.08 },
+      { ...daily[0], day: "2026-11-22", alias: "glm-5.3-flash", cost: 0.0031 },
+      { ...daily[0], day: "2026-11-23", alias: "kimi-k3", cost: 0.06 },
+    ];
+    stubGatewayFetch((_method, rest) =>
+      rest === "usage/daily" ? Response.json({ data: rows }) : undefined,
+    );
+    renderPage(<UsagePage />);
+    const plot = await screen.findByRole("list", { name: "Cost per day" });
+    const hover = (day: string) =>
+      userEvent.hover(plot.querySelector(`[data-day="${day}"]`)!);
+    await hover("2026-11-22");
+    const tip = screen.getByRole("tooltip");
+    expect(tip.querySelector("time")).toHaveTextContent("Nov 22 (UTC)");
+    expect(
+      Array.from(tip.querySelectorAll("tbody tr"), (row) => [
+        row.querySelector("th")?.textContent,
+        row.querySelector("data")?.value,
+      ]),
+    ).toEqual([
+      ["deepseek-flash", "0.08"],
+      ["kimi-k3", "0"],
+      ["glm-5.3-flash", "0.0031"],
+    ]);
+    expect(tip.querySelector("tfoot data")).toHaveAttribute(
+      "value",
+      String(0.08 + 0.0031),
+    );
+    expect(within(tip).getByText("Total")).toBeVisible();
+    await hover("2026-11-24");
+    expect(tip.querySelector("time")).toHaveAttribute("datetime", "2026-11-24");
+    expect(Array.from(tip.querySelectorAll("data"), (v) => v.value)).toEqual([
+      "0",
+      "0",
+      "0",
+      "0",
+    ]);
+  });
+
   it("preserves a daily segment when its group's costs offset across days", async () => {
     vi.setSystemTime(new Date("2026-03-03T12:00:00Z"));
     window.history.replaceState(null, "", "/usage?range=7");
@@ -284,7 +327,11 @@ describe("Usage overview", () => {
     expect(mixed.querySelector("[data-series-cost]")).toBeNull();
     expect(mixed).toHaveAccessibleName(/ranked 3\.00, Other -2\.00/);
     act(() => mixed.focus());
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Other · -2.00");
+    const tip = screen.getByRole("tooltip");
+    expect(
+      within(tip).getByRole("row", { name: /Other/ }).querySelector("data"),
+    ).toHaveAttribute("value", "-2");
+    expect(tip.querySelector("tfoot data")).toHaveAttribute("value", "1");
     expect(
       bars.querySelector('[data-day="2026-03-03"] [data-net-cost]'),
     ).toHaveAttribute("data-net-cost", "-1");
