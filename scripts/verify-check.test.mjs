@@ -1939,7 +1939,9 @@ test("pre-tool-gate handles subdirectory --full-name pathspecs, staged deletions
   setFile(cwd, "note1.md", "plain v1\n");
   pass(
     runCmd(cwd, "git", [
+      "--literal-pathspecs",
       "add",
+      "--",
       "docs/guide.md",
       "docs/keep.md",
       "note[1].md",
@@ -2008,7 +2010,7 @@ test("pre-tool-gate handles subdirectory --full-name pathspecs, staged deletions
   // Restore docs/guide.md for literal pathspec tests.
   pass(runCmd(cwd, "git", ["reset", "--hard", "HEAD"]));
 
-  // 2) Literal pathspec: only note[1].md changed -> committing escaped 'note\[1\].md' stages note[1].md literally -> ALLOWED.
+  // 2) Literal pathspec: only note[1].md changed -> committing ':(literal)note[1].md' or --literal-pathspecs 'note[1].md' stages note[1].md literally -> ALLOWED.
   setFile(cwd, "note[1].md", "bracket v2\n");
   const fpBracketOnly = computeTreeFingerprint(cwd);
   writeValidEvidence(cwd, {
@@ -2030,13 +2032,41 @@ test("pre-tool-gate handles subdirectory --full-name pathspecs, staged deletions
       "claude",
       makeToolPayload("claude", {
         toolName: "Bash",
-        command: `git commit -m "docs: bracket literal" -m "Verified-by: ${verifiedBracket}" -- 'note\\[1\\].md'`,
+        command: `git commit -m "docs: bracket literal" -m "Verified-by: ${verifiedBracket}" -- ':(literal)note[1].md'`,
         cwd,
       }),
     ),
   );
 
-  // 3) Literal pathspec: note[1].md clean, note1.md modified -> committing 'note\[1\].md' must NOT match note1.md -> DENIED.
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git --literal-pathspecs commit -m "docs: bracket literal flag" -m "Verified-by: ${verifiedBracket}" -- 'note[1].md'`,
+        cwd,
+      }),
+    ),
+  );
+
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git --literal-pathspecs add -- 'note[1].md' && git commit -m "docs: bracket literal add" -m "Verified-by: ${verifiedBracket}"`,
+        cwd,
+      }),
+    ),
+  );
+
+  // 3) Literal pathspec: note[1].md clean, note1.md modified -> committing ':(literal)note[1].md' or --literal-pathspecs 'note[1].md' must NOT match note1.md -> DENIED.
   pass(runCmd(cwd, "git", ["reset", "--hard", "HEAD"]));
   setFile(cwd, "note1.md", "plain v2\n");
   const fpPlainModified = computeTreeFingerprint(cwd);
@@ -2059,7 +2089,37 @@ test("pre-tool-gate handles subdirectory --full-name pathspecs, staged deletions
       "claude",
       makeToolPayload("claude", {
         toolName: "Bash",
-        command: `git commit -m "docs: must not stage note1" -m "Verified-by: ${verifiedPlain}" -- 'note\\[1\\].md'`,
+        command: `git commit -m "docs: must not stage note1" -m "Verified-by: ${verifiedPlain}" -- ':(literal)note[1].md'`,
+        cwd,
+      }),
+    ),
+    /differs from verified working tree/,
+  );
+
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git --literal-pathspecs commit -m "docs: must not stage note1 flag" -m "Verified-by: ${verifiedPlain}" -- 'note[1].md'`,
+        cwd,
+      }),
+    ),
+    /differs from verified working tree/,
+  );
+
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git --literal-pathspecs add -- 'note[1].md' && git commit -m "docs: must not stage note1 add" -m "Verified-by: ${verifiedPlain}"`,
         cwd,
       }),
     ),

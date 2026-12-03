@@ -990,11 +990,22 @@ function inspectSegments(
     let idx = cmdIdx + 1;
 
     let gitCwd = null;
+    let gitLiteralPathspecs = false;
     while (idx < tokens.length && tokens[idx].startsWith("-")) {
       const opt = tokens[idx];
       if (opt === "--") {
         idx++;
         break;
+      }
+      if (opt === "--literal-pathspecs") {
+        gitLiteralPathspecs = true;
+        idx++;
+        continue;
+      }
+      if (opt === "--no-literal-pathspecs") {
+        gitLiteralPathspecs = false;
+        idx++;
+        continue;
       }
       if (GIT_VALUE_GLOBAL_FLAGS.has(opt)) {
         if (opt === "-C" && idx + 1 < tokens.length) {
@@ -1034,6 +1045,7 @@ function inspectSegments(
       precedingGitAdds.push({
         effectiveCwd: currentCwd,
         gitCwd,
+        literalPathspecs: gitLiteralPathspecs,
         args: tokens.slice(idx + 1),
       });
       continue;
@@ -1260,6 +1272,7 @@ function inspectSegments(
     commits.push({
       effectiveCwd: currentCwd,
       gitCwd,
+      literalPathspecs: gitLiteralPathspecs,
       hasNoVerify,
       all,
       include,
@@ -1443,7 +1456,15 @@ function verifyCommittedTreeMatchesStamp(
         addRoot = null;
       }
       if (addRoot !== commitRoot) continue;
-      git(addTargetDir, ["add", ...addOp.args], { env: shadowEnv });
+      git(
+        addTargetDir,
+        [
+          ...(addOp.literalPathspecs ? ["--literal-pathspecs"] : []),
+          "add",
+          ...addOp.args,
+        ],
+        { env: shadowEnv },
+      );
     }
 
     if (commit.pathspecs.length > 0) {
@@ -1451,10 +1472,20 @@ function verifyCommittedTreeMatchesStamp(
         return `git commit -a with explicit pathspecs cannot be verified against fp:${expectedFp12}.`;
       }
       const headExists = hasHeadCommit(commitRoot);
+      const literalFlags = commit.literalPathspecs
+        ? ["--literal-pathspecs"]
+        : [];
       const matchedSet = new Set();
       const matchedIndexRaw = git(
         commitTargetDir,
-        ["ls-files", "-z", "--full-name", "--", ...commit.pathspecs],
+        [
+          ...literalFlags,
+          "ls-files",
+          "-z",
+          "--full-name",
+          "--",
+          ...commit.pathspecs,
+        ],
         { env: shadowEnv },
       );
       for (const p of matchedIndexRaw.split("\0")) {
@@ -1464,6 +1495,7 @@ function verifyCommittedTreeMatchesStamp(
         const matchedHeadRaw = git(
           commitTargetDir,
           [
+            ...literalFlags,
             "ls-tree",
             "-r",
             "--name-only",
