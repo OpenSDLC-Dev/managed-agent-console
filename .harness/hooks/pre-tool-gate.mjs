@@ -17,7 +17,6 @@ import * as verifyCheck from "../../scripts/verify-check.mjs";
 const {
   appendGateLog,
   computeIndexFingerprint,
-  computeProjectedWorktreeFingerprint,
   git,
   readGateMode,
   resolveRepoRoot,
@@ -1403,7 +1402,15 @@ function verifyCommittedTreeMatchesStamp(
   commitRoot,
   commitTargetDir,
   expectedFp12,
+  expectedProjectedFp12,
 ) {
+  if (
+    typeof expectedProjectedFp12 !== "string" ||
+    !/^[0-9a-f]{12}$/.test(expectedProjectedFp12)
+  ) {
+    return `Verification stamp for fp:${expectedFp12} is missing a valid projected tree fingerprint; re-run \`node scripts/verify-check.mjs stamp\`.`;
+  }
+
   if (commit.hasPathspecFromFile) {
     return `git commit --pathspec-from-file cannot be verified against live tree fp:${expectedFp12}; stage verified changes with git add and commit without --pathspec-from-file.`;
   }
@@ -1475,41 +1482,23 @@ function verifyCommittedTreeMatchesStamp(
       const literalFlags = commit.literalPathspecs
         ? ["--literal-pathspecs"]
         : [];
-      const matchedSet = new Set();
-      const matchedIndexRaw = git(
+      const matchedRaw = git(
         commitTargetDir,
         [
           ...literalFlags,
           "ls-files",
           "-z",
           "--full-name",
+          ...(!commit.include && headExists ? ["--with-tree=HEAD"] : []),
+          "--error-unmatch",
           "--",
           ...commit.pathspecs,
         ],
         { env: shadowEnv },
       );
-      for (const p of matchedIndexRaw.split("\0")) {
+      const matchedSet = new Set();
+      for (const p of matchedRaw.split("\0")) {
         if (p) matchedSet.add(p.replaceAll("\\", "/"));
-      }
-      if (headExists) {
-        const matchedHeadRaw = git(
-          commitTargetDir,
-          [
-            ...literalFlags,
-            "ls-tree",
-            "-r",
-            "--name-only",
-            "--full-name",
-            "-z",
-            "HEAD",
-            "--",
-            ...commit.pathspecs,
-          ],
-          { env: shadowEnv },
-        );
-        for (const p of matchedHeadRaw.split("\0")) {
-          if (p) matchedSet.add(p.replaceAll("\\", "/"));
-        }
       }
       const matchedPaths = [...matchedSet];
 
@@ -1531,10 +1520,12 @@ function verifyCommittedTreeMatchesStamp(
     }
 
     const indexFp12 = computeIndexFingerprint(commitRoot, tmpIndex, shadowEnv);
-    const projectedWorktreeFp12 =
-      computeProjectedWorktreeFingerprint(commitRoot);
-    if (indexFp12 !== projectedWorktreeFp12) {
-      return `Committed tree (fp:${indexFp12}) differs from verified working tree (fp:${expectedFp12}, staged target fp:${projectedWorktreeFp12}) due to unstaged edits, stale index, or untracked non-ignored files. Stage all verified changes before committing.`;
+    const liveFp12 = verifyCheck.computeTreeFingerprint(commitRoot);
+    if (liveFp12 !== expectedFp12) {
+      return `Working tree changed during pre-commit check (expected fp:${expectedFp12}, live fp:${liveFp12}); re-verify and re-stamp before committing.`;
+    }
+    if (indexFp12 !== expectedProjectedFp12) {
+      return `Committed tree (fp:${indexFp12}) differs from verified working tree (fp:${expectedFp12}, staged target fp:${expectedProjectedFp12}) due to unstaged edits, stale index, or untracked non-ignored files. Stage all verified changes before committing.`;
     }
     return null;
   } catch (error) {
@@ -1703,6 +1694,7 @@ function main() {
       commitRoot,
       commitTargetDir,
       status.fp12,
+      status.projectedFp12,
     );
     if (treeMismatch) {
       violations.push(treeMismatch);

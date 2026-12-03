@@ -2275,11 +2275,57 @@ test("runtime E2E validation rejects negated Playwright claims and unit-only pro
   });
   fail(runVerify(cwd, "stamp"), /runtime\/E2E execution evidence/);
 
-  // Binary PNG screenshot proof on the runtime line -> ACCEPTED.
+  // Runtime proof log reporting non-zero skipped tests -> REJECTED.
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "runtime",
+    triggered,
+    e2e: `Playwright E2E passed; proof in .verify/proof/${fp12}/skipped.log`,
+    proofFile: "skipped.log",
+    proofContent: "playwright: 3 passed, 1 skipped, 0 failed\n",
+  });
+  fail(runVerify(cwd, "stamp"), /runtime\/E2E execution evidence/);
+
+  // Header-only 9-byte PNG stub -> REJECTED.
+  setFile(
+    cwd,
+    `.verify/proof/${fp12}/stub.png`,
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
+  );
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "runtime",
+    triggered,
+    e2e: `Playwright E2E against Mock Edge at http://127.0.0.1:3100 passed (3 passed, 0 failed); proof in .verify/proof/${fp12}/stub.png`,
+    proofFile: null,
+    proofContent: null,
+  });
+  fail(runVerify(cwd, "stamp"), /runtime\/E2E execution evidence/);
+
+  // Arbitrary NUL binary crash dump -> REJECTED.
+  setFile(
+    cwd,
+    `.verify/proof/${fp12}/crash.bin`,
+    Buffer.from([0x00, 0xde, 0xad, 0xbe, 0xef]),
+  );
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "runtime",
+    triggered,
+    e2e: `Playwright E2E against Mock Edge at http://127.0.0.1:3100 passed (3 passed, 0 failed); proof in .verify/proof/${fp12}/crash.bin`,
+    proofFile: null,
+    proofContent: null,
+  });
+  fail(runVerify(cwd, "stamp"), /runtime\/E2E execution evidence/);
+
+  // Complete valid 1x1 PNG screenshot proof on the runtime line -> ACCEPTED.
   setFile(
     cwd,
     `.verify/proof/${fp12}/shot.png`,
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
   );
   writeValidEvidence(cwd, {
     fp12,
@@ -2352,18 +2398,19 @@ test("scanForSecrets detects secrets in UTF-8 files marked binary or custom diff
 });
 
 test("stop-gate 4th-stop BLOCKED escalation survives unsafe symlink in proof dir while PASS stamp still rejects it", (t) => {
-  if (process.platform === "win32") return;
   const { cwd } = createFixtureRepo(t);
   pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/symlink-blocked"]));
   setFile(cwd, "README.md", "# Symlink escalation test\n");
   const fp12 = computeTreeFingerprint(cwd);
 
-  // Create a disallowed symlink inside .verify/proof/<fp12>/.
+  // Create a disallowed directory symlink/junction inside .verify/proof/<fp12>/.
+  mkdirSync(join(cwd, "linked-dir"), { recursive: true });
   mkdirSync(join(cwd, `.verify/proof/${fp12}`), { recursive: true });
   setFile(cwd, `.verify/proof/${fp12}/out.txt`, "ok\n");
   symlinkSync(
-    join(cwd, "README.md"),
+    join(cwd, "linked-dir"),
     join(cwd, `.verify/proof/${fp12}/bad-link`),
+    process.platform === "win32" ? "junction" : "dir",
   );
 
   // Attempting to mint a PASS stamp MUST still reject the symlink.
@@ -2406,4 +2453,214 @@ test("stop-gate 4th-stop BLOCKED escalation survives unsafe symlink in proof dir
   pass(runVerify(cwd, "stamp"));
   assert.equal(verifyStatus(cwd).ok, true);
   assert.equal(verifyStatus(cwd).verdict, "BLOCKED");
+});
+
+test("pre-tool-gate handles --include staged deletions, :(glob) partial commits, and stamp-bound projectedFp12", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/include-and-glob"]));
+  setFile(cwd, "docs/gone.md", "# Gone v1\n");
+  setFile(cwd, "docs/keep.md", "# Keep v1\n");
+  pass(runCmd(cwd, "git", ["add", "docs/gone.md", "docs/keep.md"]));
+  gitCommit(cwd, "docs: add gone and keep");
+
+  // 1) `git commit --include docs` preserves staged deletion of `docs/gone.md` even if recreated untracked on disk.
+  pass(runCmd(cwd, "git", ["rm", "-q", "docs/gone.md"]));
+  setFile(cwd, "docs/gone.md", "# Recreated untracked\n");
+  setFile(cwd, "docs/keep.md", "# Keep v2\n");
+  const fpUntracked = computeTreeFingerprint(cwd);
+  writeValidEvidence(cwd, {
+    fp12: fpUntracked,
+    scope: "non-runtime",
+    triggered: ["- secrets-and-proof: pass — ok"],
+    e2e: `non-runtime doc update; proof in .verify/proof/${fpUntracked}/out.txt`,
+    proofFile: "out.txt",
+    proofContent: "ok\n",
+  });
+  pass(runVerify(cwd, "stamp"));
+  const statusUntracked = verifyStatus(cwd);
+  assert.equal(statusUntracked.ok, true);
+  assert.equal(
+    statusUntracked.projectedFp12,
+    computeProjectedWorktreeFingerprint(cwd, fpUntracked),
+  );
+  assert.throws(
+    () => computeProjectedWorktreeFingerprint(cwd, "000000000000"),
+    /Worktree changed/,
+  );
+
+  // Because `git commit --include docs` does NOT re-add untracked `docs/gone.md`, committed tree omits it -> DENIED!
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit --include docs -m "docs: include omits recreated" -m "Verified-by: ${statusUntracked.verifiedBy}"`,
+        cwd,
+      }),
+    ),
+    /differs from verified working tree/,
+  );
+
+  // Removing the recreated untracked file aligns disk with staged deletion -> `git commit --include docs` ALLOWED!
+  unlinkSync(join(cwd, "docs/gone.md"));
+  const fpDeleted = computeTreeFingerprint(cwd);
+  writeValidEvidence(cwd, {
+    fp12: fpDeleted,
+    scope: "non-runtime",
+    triggered: ["- secrets-and-proof: pass — ok"],
+    e2e: `non-runtime doc update; proof in .verify/proof/${fpDeleted}/out.txt`,
+    proofFile: "out.txt",
+    proofContent: "ok\n",
+  });
+  pass(runVerify(cwd, "stamp"));
+  const statusDeleted = verifyStatus(cwd);
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit --include docs -m "docs: include keeps deletion" -m "Verified-by: ${statusDeleted.verifiedBy}"`,
+        cwd,
+      }),
+    ),
+  );
+
+  // 2) `git commit ... -- ':(glob)docs/*.md'` partial commit succeeds via `ls-files --with-tree=HEAD --error-unmatch` (including staged deletion!).
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit -m "docs: glob partial commit" -m "Verified-by: ${statusDeleted.verifiedBy}" -- ':(glob)docs/*.md'`,
+        cwd,
+      }),
+    ),
+  );
+
+  // Modifying a file outside `:(glob)docs/*.md` causes partial glob commit to be DENIED.
+  setFile(cwd, "README.md", "# Outside glob\n");
+  const fpOutside = computeTreeFingerprint(cwd);
+  writeValidEvidence(cwd, {
+    fp12: fpOutside,
+    scope: "non-runtime",
+    triggered: ["- secrets-and-proof: pass — ok"],
+    e2e: `non-runtime doc update; proof in .verify/proof/${fpOutside}/out.txt`,
+    proofFile: "out.txt",
+    proofContent: "ok\n",
+  });
+  pass(runVerify(cwd, "stamp"));
+  const statusOutside = verifyStatus(cwd);
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit -m "docs: glob misses readme" -m "Verified-by: ${statusOutside.verifiedBy}" -- ':(glob)docs/*.md'`,
+        cwd,
+      }),
+    ),
+    /differs from verified working tree/,
+  );
+
+  // 3) BLOCKED stamp stores projectedFp12: null; tampering with projectedFp12 invalidates PASS stamp.
+  const stampRaw = JSON.parse(readText(cwd, ".verify/.verify-stamp.json"));
+  stampRaw.projectedFp12 = "000000000000";
+  setFile(
+    cwd,
+    ".verify/.verify-stamp.json",
+    JSON.stringify(stampRaw, null, 2) + "\n",
+  );
+  const tampered = verifyStatus(cwd);
+  assert.equal(tampered.ok, false);
+  assert.match(tampered.reasons.join(" "), /digest mismatch/);
+
+  const blocked = writeBlockedEscalation(cwd, {
+    fp12: fpOutside,
+    scope: "non-runtime",
+    reason: "Testing null projectedFp12",
+  });
+  assert.equal(blocked.projectedFp12, null);
+  assert.equal(verifyStatus(cwd).projectedFp12, null);
+});
+
+test("scanForSecrets catches secrets when git config color.diff=always is enabled", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/color-diff-secret"]));
+  pass(runCmd(cwd, "git", ["config", "color.diff", "always"]));
+
+  const fakeGhToken = "ghp_" + "colorDiffTest1234567890abcdef";
+  const fakeAnthropicKey = "sk-ant-" + "api03_colorDiffTest987654";
+
+  // Unstaged secret with color.diff=always.
+  setFile(cwd, "README.md", `# Secret\ntoken=${fakeGhToken}\n`);
+  const fpUnstaged = computeTreeFingerprint(cwd);
+  const unstagedFindings = scanForSecrets(cwd, "main", fpUnstaged);
+  assert.ok(
+    unstagedFindings.some((f) => /git diff:.*GitHub classic token/.test(f)),
+    `expected unstaged color.diff secret, got: ${unstagedFindings.join("; ")}`,
+  );
+
+  // Staged (--cached) secret with color.diff=always even after cleaning working tree.
+  setFile(cwd, "README.md", `# Secret\nkey=${fakeAnthropicKey}\n`);
+  pass(runCmd(cwd, "git", ["add", "README.md"]));
+  setFile(cwd, "README.md", "# Clean again\n");
+  const fpStaged = computeTreeFingerprint(cwd);
+  const stagedFindings = scanForSecrets(cwd, "main", fpStaged);
+  assert.ok(
+    stagedFindings.some((f) => /git diff --cached:.*Anthropic API key/.test(f)),
+    `expected staged color.diff secret, got: ${stagedFindings.join("; ")}`,
+  );
+});
+
+test("stop-gate preserves stopAttempts and blocks stop when BLOCKED escalation write fails", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/blocked-write-fail"]));
+  setFile(cwd, "README.md", "# Unverified edit\n");
+  const fp12 = computeTreeFingerprint(cwd);
+
+  // Turn .verify/evidence.md into a directory so writing BLOCKED evidence fails!
+  mkdirSync(join(cwd, ".verify/evidence.md"), { recursive: true });
+
+  const sid = "blocked-write-fail";
+  for (let i = 1; i <= 3; i++) {
+    assertStopBlock(
+      "claude",
+      runHook(cwd, STOP_HOOK, "claude", { session_id: sid, cwd }),
+      new RegExp(`attempt ${i}/3 for fp:${fp12}`),
+    );
+  }
+
+  // 4th stop MUST fail closed with explicit BLOCKED escalation failed error and preserve stopAttempts: 3!
+  assertStopBlock(
+    "claude",
+    runHook(cwd, STOP_HOOK, "claude", { session_id: sid, cwd }),
+    /BLOCKED escalation failed/,
+  );
+  const afterFail = JSON.parse(readText(cwd, `.verify/sessions/${sid}.json`));
+  assert.equal(afterFail.stopAttempts, 3);
+  assert.equal(verifyStatus(cwd).ok, false);
+
+  // Once .verify/evidence.md directory is removed, the very next stop escalates cleanly to durable BLOCKED!
+  rmSync(join(cwd, ".verify/evidence.md"), { recursive: true, force: true });
+  assertStopAllow(
+    "claude",
+    runHook(cwd, STOP_HOOK, "claude", { session_id: sid, cwd }),
+  );
+  const afterRepair = JSON.parse(readText(cwd, `.verify/sessions/${sid}.json`));
+  assert.equal(afterRepair.stopAttempts, 0);
+  const repairedStatus = verifyStatus(cwd);
+  assert.equal(repairedStatus.ok, true);
+  assert.equal(repairedStatus.verdict, "BLOCKED");
 });

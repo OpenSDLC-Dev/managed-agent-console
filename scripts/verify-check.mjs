@@ -313,7 +313,15 @@ export function computeIndexFingerprint(root, indexFile, extraEnv) {
   return overall.digest("hex").slice(0, 12);
 }
 
-export function computeProjectedWorktreeFingerprint(root) {
+export function computeProjectedWorktreeFingerprint(root, expectedRawFp12) {
+  if (expectedRawFp12 !== undefined && expectedRawFp12 !== null) {
+    const beforeFp12 = computeTreeFingerprint(root);
+    if (beforeFp12 !== expectedRawFp12) {
+      throw new Error(
+        `Worktree changed before computing projected fingerprint (expected ${expectedRawFp12}, got ${beforeFp12}).`,
+      );
+    }
+  }
   const tmpDir = mkdtempSync(join(tmpdir(), "console-verify-wt-"));
   try {
     const indexPathRaw = git(root, [
@@ -354,7 +362,20 @@ export function computeProjectedWorktreeFingerprint(root) {
       { env: wtShadowEnv },
     );
 
-    return computeIndexFingerprint(root, wtTmpIndex, wtShadowEnv);
+    const projectedFp12 = computeIndexFingerprint(
+      root,
+      wtTmpIndex,
+      wtShadowEnv,
+    );
+    if (expectedRawFp12 !== undefined && expectedRawFp12 !== null) {
+      const afterFp12 = computeTreeFingerprint(root);
+      if (afterFp12 !== expectedRawFp12) {
+        throw new Error(
+          `Worktree changed while computing projected fingerprint (expected ${expectedRawFp12}, got ${afterFp12}).`,
+        );
+      }
+    }
+    return projectedFp12;
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -685,41 +706,78 @@ function resolveValidProofFile(root, rawRel, fp12) {
   return null;
 }
 
-function hasBinaryCaptureMagic(bytes) {
-  if (bytes.length >= 4) {
-    if (
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47
-    ) {
-      return true;
-    }
-    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-      return true;
-    }
-    if (
-      bytes[0] === 0x50 &&
-      bytes[1] === 0x4b &&
-      bytes[2] === 0x03 &&
-      bytes[3] === 0x04
-    ) {
-      return true;
-    }
-  }
+const PNG_SIGNATURE = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
+const PNG_IEND_CHUNK = Buffer.from([
+  0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+const ZIP_EOCD_SIGNATURE = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
+
+function isValidBinaryCapture(bytes) {
+  // PNG: signature + valid IHDR + trailing IEND chunk.
   if (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
+    bytes.length >= 57 &&
+    bytes.subarray(0, 8).equals(PNG_SIGNATURE) &&
+    bytes.readUInt32BE(8) === 13 &&
+    bytes.toString("ascii", 12, 16) === "IHDR" &&
+    bytes.readUInt32BE(16) > 0 &&
+    bytes.readUInt32BE(20) > 0 &&
+    bytes.subarray(bytes.length - 12).equals(PNG_IEND_CHUNK)
   ) {
     return true;
   }
+
+  // JPEG: SOI + marker prefix + SOF/SOS marker in body + EOI.
+  if (
+    bytes.length >= 20 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff &&
+    bytes[bytes.length - 2] === 0xff &&
+    bytes[bytes.length - 1] === 0xd9
+  ) {
+    const body = bytes.subarray(3, bytes.length - 2);
+    for (let i = 0; i < body.length - 1; i++) {
+      if (
+        body[i] === 0xff &&
+        (body[i + 1] === 0xc0 ||
+          body[i + 1] === 0xc1 ||
+          body[i + 1] === 0xc2 ||
+          body[i + 1] === 0xda)
+      ) {
+        return true;
+      }
+    }
+  }
+
+  // WebP: RIFF header with matching file size + WEBP + VP8/VP8L/VP8X chunk.
+  if (
+    bytes.length >= 20 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.readUInt32LE(4) + 8 === bytes.length &&
+    bytes.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    const chunk = bytes.toString("ascii", 12, 16);
+    if (chunk === "VP8 " || chunk === "VP8L" || chunk === "VP8X") {
+      return true;
+    }
+  }
+
+  // ZIP: local file header + End of Central Directory record near tail.
+  if (
+    bytes.length >= 30 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04
+  ) {
+    const tailLen = Math.min(bytes.length, 65557);
+    if (bytes.subarray(bytes.length - tailLen).includes(ZIP_EOCD_SIGNATURE)) {
+      return true;
+    }
+  }
+
   return false;
 }
 
@@ -731,10 +789,15 @@ function isValidRuntimeProofArtifact(root, relPath) {
     return false;
   }
   if (bytes.length === 0) return false;
-  if (hasBinaryCaptureMagic(bytes)) return true;
+  if (isValidBinaryCapture(bytes)) return true;
   const text = decodeUtf8IfText(bytes);
-  if (text === null) return true;
-  if (/\b[1-9]\d*\s+failed\b/i.test(text)) return false;
+  if (text === null) return false;
+  if (
+    /\b[1-9]\d*\s+(?:failed|skipped)\b/i.test(text) ||
+    /\b(?:failed|skipped)\s*[:=]\s*[1-9]\d*\b/i.test(text)
+  ) {
+    return false;
+  }
   return RUNTIME_PROOF_TEXT_RE.test(text);
 }
 
@@ -828,7 +891,7 @@ function validateE2eSection(
       );
     } else if (!hasValidRuntimeProofOnRuntimeLine) {
       reasons.push(
-        "E2E proof artifact cited for runtime verification must be a binary capture/archive or text log containing runtime/E2E execution evidence with 0 failures.",
+        "E2E proof artifact cited for runtime verification must be a valid binary capture/archive or text log containing runtime/E2E execution evidence with 0 failures and 0 skipped tests.",
       );
     }
   } else if (!/\bnon-runtime\b/i.test(e2eText)) {
@@ -958,6 +1021,7 @@ export function scanForSecrets(
           label: "git diff",
           args: [
             "diff",
+            "--no-color",
             "-a",
             "--no-ext-diff",
             "--no-textconv",
@@ -971,6 +1035,7 @@ export function scanForSecrets(
           label: "git diff --cached",
           args: [
             "diff",
+            "--no-color",
             "--cached",
             "-a",
             "--no-ext-diff",
@@ -987,6 +1052,7 @@ export function scanForSecrets(
           label: "git diff --cached",
           args: [
             "diff",
+            "--no-color",
             "--cached",
             "-a",
             "--no-ext-diff",
@@ -1000,6 +1066,7 @@ export function scanForSecrets(
           label: "git diff",
           args: [
             "diff",
+            "--no-color",
             "-a",
             "--no-ext-diff",
             "--no-textconv",
@@ -1067,6 +1134,7 @@ function computeStampDigest(payload) {
     canonicalJson({
       version: payload.version,
       fp12: payload.fp12,
+      projectedFp12: payload.projectedFp12 ?? null,
       verdict: payload.verdict,
       scope: payload.scope,
       verifiedBy: payload.verifiedBy,
@@ -1135,6 +1203,7 @@ export function verifyStatus(root) {
     return {
       ok: false,
       fp12,
+      projectedFp12: null,
       verdict: null,
       scope: null,
       verifiedBy: null,
@@ -1147,6 +1216,7 @@ export function verifyStatus(root) {
     return {
       ok: false,
       fp12,
+      projectedFp12: null,
       verdict: null,
       scope: null,
       verifiedBy: null,
@@ -1162,6 +1232,7 @@ export function verifyStatus(root) {
     return {
       ok: false,
       fp12,
+      projectedFp12: null,
       verdict: null,
       scope: null,
       verifiedBy: null,
@@ -1174,6 +1245,7 @@ export function verifyStatus(root) {
     return {
       ok: false,
       fp12,
+      projectedFp12: null,
       verdict: null,
       scope: null,
       verifiedBy: null,
@@ -1182,9 +1254,16 @@ export function verifyStatus(root) {
     };
   }
 
+  const validProjectedFp12 =
+    stamp.verdict === "PASS"
+      ? typeof stamp.projectedFp12 === "string" &&
+        /^[0-9a-f]{12}$/.test(stamp.projectedFp12)
+      : stamp.projectedFp12 === null;
+
   if (
     typeof stamp.fp12 !== "string" ||
     (stamp.verdict !== "PASS" && stamp.verdict !== "BLOCKED") ||
+    !validProjectedFp12 ||
     (stamp.scope !== "runtime" && stamp.scope !== "non-runtime") ||
     typeof stamp.verifiedBy !== "string" ||
     typeof stamp.gateChange !== "boolean" ||
@@ -1197,6 +1276,7 @@ export function verifyStatus(root) {
     return {
       ok: false,
       fp12,
+      projectedFp12: stamp.projectedFp12 ?? null,
       verdict: stamp.verdict ?? null,
       scope: stamp.scope ?? null,
       verifiedBy: stamp.verifiedBy ?? null,
@@ -1359,6 +1439,7 @@ export function verifyStatus(root) {
   return {
     ok: reasons.length === 0,
     fp12,
+    projectedFp12: stamp.projectedFp12,
     verdict: stamp.verdict,
     scope: stamp.scope,
     verifiedBy: stamp.verifiedBy,
@@ -1501,12 +1582,15 @@ export function runStamp(root, { allowGateChange = false, base } = {}) {
     }
   }
 
+  const projectedFp12 =
+    verdict === "PASS" ? computeProjectedWorktreeFingerprint(root, fp12) : null;
   const triggeredIds = [...new Set(triggered.map((c) => c.id))].sort(
     lexCompare,
   );
   const stampCore = {
     version: 1,
     fp12,
+    projectedFp12,
     verdict,
     scope: declaredScope,
     verifiedBy,
@@ -1626,6 +1710,7 @@ export function writeBlockedEscalation(
   const stampCore = {
     version: 1,
     fp12: effectiveFp12,
+    projectedFp12: null,
     verdict: "BLOCKED",
     scope: finalScope,
     verifiedBy: finalVerifiedBy,

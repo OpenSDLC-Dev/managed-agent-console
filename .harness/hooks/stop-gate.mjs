@@ -311,15 +311,46 @@ function main() {
   } catch {
     escalatedScope = "non-runtime";
   }
+  let blockedDurable = false;
+  let blockedWriteErr = null;
   try {
     writeBlockedEscalation(root, {
       fp12: statusFp12,
       scope: escalatedScope,
       reason: reasonSummary,
     });
-  } catch {
-    // Ignore write failures on read-only or symlinked .verify.
+  } catch (error) {
+    blockedWriteErr = error;
   }
+  const postStatus = verifyStatus(root);
+  blockedDurable =
+    postStatus.ok &&
+    postStatus.verdict === "BLOCKED" &&
+    hasNonEmptyNeedsHuman(root);
+
+  if (!blockedDurable) {
+    const failureDetail =
+      blockedWriteErr?.message ??
+      (postStatus?.reasons?.length
+        ? postStatus.reasons.join("; ")
+        : "record not durable");
+    const blockReason = `BLOCKED escalation failed for fp:${statusFp12} (${failureDetail}); repair .verify/ so NEEDS-HUMAN.md, evidence.md, and .verify-stamp.json can be persisted.`;
+    appendGateLog(root, host, mode, "stop-gate", safeSid, blockReason);
+    writeSessionState(root, sessionRel, {
+      ...(session ?? {
+        sessionId: String(rawSid),
+        host,
+        baselineFp12: null,
+        startedAt: new Date().toISOString(),
+      }),
+      stopAttempts: prevAttempts,
+      lastAttemptAt: new Date().toISOString(),
+      lastFp12: statusFp12,
+    });
+    respondBlockStop(host, blockReason);
+    return;
+  }
+
   writeSessionState(root, sessionRel, {
     ...(session ?? {
       sessionId: String(rawSid),
