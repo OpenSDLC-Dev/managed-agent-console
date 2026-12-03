@@ -1,12 +1,13 @@
 // Runs before package installation. Only Git and the repository's Node runtime are required.
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -35,7 +36,9 @@ const registriesFor = {
   codex: [".codex/agents", ".agents/skills"],
   antigravity: [".agents/rules", ".agents/agents", ".agents/skills"],
 };
+const requiredSkills = ["review", "verify"];
 const restrictedRoles = ["issue-triage", "reviewer"];
+const antigravityGroupedEvents = new Set(["PreToolUse", "PostToolUse"]);
 
 function git(cwd, args) {
   const env = { ...process.env };
@@ -150,7 +153,7 @@ function parseCodexJson(text) {
 }
 function json(bytes, key) {
   let result;
-  const codex = key === registries.codex || key === "harness/hooks/codex.json";
+  const codex = key === registries.codex || key === ".harness/hooks/codex.json";
   try {
     result = codex
       ? parseCodexJson(
@@ -195,14 +198,14 @@ function* files(root, directory) {
 }
 function catalog(root) {
   const manifest = json(
-    read(root, "harness/manifest.json"),
-    "harness/manifest.json",
+    read(root, ".harness/manifest.json"),
+    ".harness/manifest.json",
   );
-  fields(manifest, ["skills", "rules", "agents"], "harness/manifest.json");
+  fields(manifest, ["skills", "rules", "agents"], ".harness/manifest.json");
   for (const kind of ["skills", "rules", "agents"]) {
     requireThat(
       Array.isArray(manifest[kind]) && manifest[kind].length,
-      "harness/manifest.json needs " + kind,
+      ".harness/manifest.json needs " + kind,
     );
     const names = manifest[kind].map((item) =>
       kind === "skills" ? item : item?.name,
@@ -211,30 +214,36 @@ function catalog(root) {
       names.every(
         (n) => typeof n === "string" && /^[a-z0-9][a-z0-9-]*$/.test(n),
       ),
-      "Invalid name in harness/manifest.json " + kind,
+      "Invalid name in .harness/manifest.json " + kind,
     );
     const expected = names
       .map((n) => (kind === "skills" ? n : n + ".md"))
       .sort();
     requireThat(
-      isDeepStrictEqual(expected, list(root, "harness/" + kind)),
-      "harness/" +
+      isDeepStrictEqual(expected, list(root, ".harness/" + kind)),
+      ".harness/" +
         kind +
-        " entries disagree with harness/manifest.json: expected " +
+        " entries disagree with .harness/manifest.json: expected " +
         expected.join(", "),
     );
   }
   requireThat(
+    requiredSkills.every((name) => manifest.skills.includes(name)),
+    ".harness/manifest.json must register " +
+      requiredSkills.join(" and ") +
+      ".",
+  );
+  requireThat(
     restrictedRoles.every((name) =>
       manifest.agents.some((role) => role.name === name),
     ),
-    "harness/manifest.json must register issue-triage and reviewer.",
+    ".harness/manifest.json must register issue-triage and reviewer.",
   );
   for (const role of manifest.agents) {
     fields(
       role,
       ["name", "description", "claudeTools", "antigravityTools"],
-      "harness/manifest.json agent " + role.name,
+      ".harness/manifest.json agent " + role.name,
     );
     requireThat(
       typeof role.description === "string" && role.description.trim(),
@@ -243,13 +252,13 @@ function catalog(root) {
     requireThat(
       isDeepStrictEqual(role.claudeTools, ["Read", "Grep", "Glob"]) &&
         isDeepStrictEqual(role.antigravityTools, ["read_file"]),
-      "harness/manifest.json " +
+      ".harness/manifest.json " +
         role.name +
         " requires file-read/search-only capabilities.",
     );
   }
   for (const rule of manifest.rules) {
-    fields(rule, ["name", "paths"], "harness/manifest.json rule " + rule.name);
+    fields(rule, ["name", "paths"], ".harness/manifest.json rule " + rule.name);
     requireThat(
       Array.isArray(rule.paths) &&
         rule.paths.length &&
@@ -260,10 +269,67 @@ function catalog(root) {
             !p.startsWith("/") &&
             !p.split("/").some((s) => !s || s === ".." || s === "."),
         ),
-      "Invalid repository-relative glob for harness/rules/" + rule.name + ".md",
+      "Invalid repository-relative glob for .harness/rules/" +
+        rule.name +
+        ".md",
     );
   }
   return manifest;
+}
+
+function verifyConfig(root) {
+  requireThat(
+    isDeepStrictEqual(list(root, ".harness/verify"), [
+      "checks.json",
+      "gate.json",
+    ]),
+    ".harness/verify must contain only checks.json and gate.json.",
+  );
+  const gateKey = ".harness/verify/gate.json";
+  const gate = json(read(root, gateKey), gateKey);
+  fields(gate, ["mode"], gateKey);
+  requireThat(
+    ["enforce", "observe", "off"].includes(gate.mode),
+    gateKey + " mode must be enforce, observe or off.",
+  );
+  const checksKey = ".harness/verify/checks.json";
+  const checksDoc = json(read(root, checksKey), checksKey);
+  fields(checksDoc, ["checks"], checksKey);
+  requireThat(
+    Array.isArray(checksDoc.checks) && checksDoc.checks.length > 0,
+    checksKey + " must declare a nonempty checks array.",
+  );
+  const seen = new Set();
+  for (const entry of checksDoc.checks) {
+    fields(entry, ["id", "when", "check", "why"], checksKey + " entry");
+    requireThat(
+      typeof entry.id === "string" && /^[a-z0-9][a-z0-9-]*$/.test(entry.id),
+      "Invalid check id in " + checksKey + ": " + entry.id,
+    );
+    requireThat(
+      !seen.has(entry.id),
+      "Duplicate check id in " + checksKey + ": " + entry.id,
+    );
+    seen.add(entry.id);
+    requireThat(
+      Array.isArray(entry.when) &&
+        entry.when.length > 0 &&
+        entry.when.every(
+          (p) =>
+            typeof p === "string" &&
+            (p === "*" ||
+              (/^[\w./*?()-]+$/.test(p) &&
+                !p.startsWith("/") &&
+                !p.split("/").some((s) => !s || s === ".." || s === "."))),
+        ),
+      "Invalid repository-relative glob in " + checksKey + " for " + entry.id,
+    );
+    for (const field of ["check", "why"])
+      requireThat(
+        typeof entry[field] === "string" && entry[field].trim(),
+        checksKey + " " + entry.id + " needs " + field,
+      );
+  }
 }
 
 function verifyLinks(root, key, text) {
@@ -317,6 +383,22 @@ function guide(root, index) {
       text.includes("SessionStart"),
     "AGENTS.md must direct sessions to the doctor receipt, check and path rules.",
   );
+  requireThat(
+    text.includes("## Done means proven") &&
+      text.includes("verify") &&
+      text.includes(".verify/evidence.md") &&
+      text.includes("Verified-by:"),
+    "AGENTS.md must include ## Done means proven with verify, .verify/evidence.md and Verified-by: guidance.",
+  );
+  const gitignore = read(root, ".gitignore")
+    .toString()
+    .replaceAll("\r\n", "\n")
+    .split("\n")
+    .map((line) => line.trim());
+  requireThat(
+    gitignore.includes("/.verify/"),
+    ".gitignore must ignore /.verify/.",
+  );
   for (const key of [
     "CLAUDE.md",
     ".claude/CLAUDE.md",
@@ -343,7 +425,7 @@ function indexModes(root, selected) {
     "--stage",
     "-z",
     "--",
-    "harness/skills",
+    ".harness/skills",
     ...new Set(
       selected.flatMap((host) =>
         registriesFor[host].filter((dir) => dir.endsWith("/skills")),
@@ -382,7 +464,7 @@ function expected(root, manifest, selected, index) {
     });
   const q = JSON.stringify;
   for (const name of manifest.skills) {
-    const prefix = "harness/skills/" + name + "/";
+    const prefix = ".harness/skills/" + name + "/";
     const source = body(root, prefix + "SKILL.md");
     const front = /^---\n([\s\S]+?)\n---\n/.exec(source)?.[1] ?? "";
     const metadata = front.split("\n");
@@ -396,14 +478,14 @@ function expected(root, manifest, selected, index) {
     for (const key of files(root, prefix.slice(0, -1))) {
       const content = read(root, key);
       const mode = executable(root, key, index);
-      const suffix = key.slice("harness/".length);
+      const suffix = key.slice(".harness/".length);
       if (selected.includes("claude")) add(".claude/" + suffix, content, mode);
       if (selected.includes("codex") || selected.includes("antigravity"))
         add(".agents/" + suffix, content, mode);
     }
   }
   for (const { name, paths } of manifest.rules) {
-    const text = body(root, "harness/rules/" + name + ".md");
+    const text = body(root, ".harness/rules/" + name + ".md");
     if (selected.includes("claude"))
       add(
         ".claude/rules/" + name + ".md",
@@ -424,10 +506,10 @@ function expected(root, manifest, selected, index) {
     claudeTools,
     antigravityTools,
   } of manifest.agents) {
-    const text = body(root, "harness/agents/" + name + ".md");
+    const text = body(root, ".harness/agents/" + name + ".md");
     requireThat(
       !text.startsWith("---\n"),
-      "harness/agents/" + name + ".md must contain only the role body.",
+      ".harness/agents/" + name + ".md must contain only the role body.",
     );
     const header =
       "---\nname: " + name + "\ndescription: " + q(description) + "\n";
@@ -501,6 +583,11 @@ function checkHookEvents(events, policy, key) {
     requireThat(
       registeredSubset(groups, known, (entry, target) => {
         if (isDeepStrictEqual(entry, target)) return true;
+        if (
+          key === registries.antigravity &&
+          !antigravityGroupedEvents.has(event)
+        )
+          return false;
         const codex = key === registries.codex && codexEvents.includes(event);
         const at = key + " " + event;
         const group = codex
@@ -759,7 +846,9 @@ function checkRequiredCodexHandler(
   }
   requireThat(
     matches.length === 1 &&
-      matches[0].matcher === matcher &&
+      (matcher === null
+        ? matches[0].matcher == null
+        : matches[0].matcher === matcher) &&
       matches[0].handler.command === command,
     source + " must register " + purpose + " exactly once in " + event + ".",
   );
@@ -780,9 +869,93 @@ function checkRequiredCodexHandler(
       " command on Windows. Omit the override or use a single matching Windows command.",
   );
 }
+function checkRequiredClaudeHandler(
+  groups,
+  event,
+  matcher,
+  command,
+  source,
+  purpose,
+) {
+  const matches = [];
+  for (const group of groups ?? []) {
+    for (const handler of group.hooks ?? []) {
+      if (handler.type === "command" && handler.command === command)
+        matches.push({ matcher: group.matcher, handler });
+    }
+  }
+  requireThat(
+    matches.length === 1 &&
+      (matcher === null
+        ? matches[0].matcher == null
+        : matches[0].matcher === matcher),
+    source + " must register " + purpose + " for claude in " + event + ".",
+  );
+  for (const field of ["async", "asyncRewake"])
+    requireThat(
+      !Object.hasOwn(matches[0].handler, field) ||
+        matches[0].handler[field] === false,
+      source +
+        " must deliver " +
+        event +
+        " synchronously. Remove " +
+        field +
+        ".",
+    );
+}
+function checkRequiredAntigravityFlatHandler(
+  entries,
+  event,
+  command,
+  source,
+  purpose,
+) {
+  const matches = (entries ?? []).filter(
+    (handler) => handler.type === "command" && handler.command === command,
+  );
+  requireThat(
+    matches.length === 1,
+    source + " must register " + purpose + " for antigravity in " + event + ".",
+  );
+  requireThat(
+    !Object.hasOwn(matches[0], "async") || matches[0].async === false,
+    source +
+      " must run " +
+      event +
+      " synchronously. Omit async or set it to false.",
+  );
+}
+function checkRequiredAntigravityGroupedHandler(
+  groups,
+  event,
+  matcher,
+  command,
+  source,
+  purpose,
+) {
+  const matches = [];
+  for (const group of groups ?? []) {
+    for (const handler of group.hooks ?? []) {
+      if (handler.type === "command" && handler.command === command)
+        matches.push({ matcher: group.matcher, handler });
+    }
+  }
+  requireThat(
+    matches.length === 1 && matches[0].matcher === matcher,
+    source + " must register " + purpose + " for antigravity in " + event + ".",
+  );
+  requireThat(
+    !Object.hasOwn(matches[0].handler, "async") ||
+      matches[0].handler.async === false,
+    source +
+      " must run " +
+      event +
+      " synchronously. Omit async or set it to false.",
+  );
+}
 function registry(root, host) {
   const key = registries[host],
-    source = "harness/hooks/" + host + ".json";
+    source = ".harness/hooks/" + host + ".json";
   const native = json(read(root, source), source);
   if (host === "codex") {
     requireThat(
@@ -807,28 +980,42 @@ function registry(root, host) {
     for (const [event, entries] of Object.entries(events)) {
       // Antigravity registrations also carry lowercase metadata such as enabled.
       if (host === "antigravity" && !/^[A-Z]/.test(event)) continue;
+      const grouped =
+        host !== "antigravity" || antigravityGroupedEvents.has(event);
       requireThat(
         Array.isArray(entries) &&
           entries.every(
             (entry) =>
               object(entry) &&
-              (host === "antigravity" ||
-                (Array.isArray(entry.hooks) && entry.hooks.every(object))),
+              (grouped
+                ? Array.isArray(entry.hooks) && entry.hooks.every(object)
+                : !Object.hasOwn(entry, "hooks")),
           ),
         source + " requires arrays of native hook handlers for " + event + ".",
       );
     }
   }
-  const command = hookCommand(
+  const doctorCommand = hookCommand(
     "scripts/harness-doctor.mjs session-start " + host,
     "doctor",
   );
+  const preToolCommand = hookCommand(
+    ".harness/hooks/pre-tool-gate.mjs " + host,
+    "pre-tool-gate",
+  );
+  const stopCommand = hookCommand(
+    ".harness/hooks/stop-gate.mjs " + host,
+    "stop-gate",
+  );
+  read(root, ".harness/hooks/pre-tool-gate.mjs");
+  read(root, ".harness/hooks/stop-gate.mjs");
+  read(root, "scripts/verify-check.mjs");
   if (host === "codex") {
     checkRequiredCodexHandler(
       native.hooks.SessionStart,
       "SessionStart",
       "startup|clear|fork",
-      command,
+      doctorCommand,
       source,
       "the new-session doctor",
     );
@@ -836,37 +1023,80 @@ function registry(root, host) {
       native.hooks.PreToolUse,
       "PreToolUse",
       ".*",
-      hookCommand("harness/hooks/codex-readonly.mjs", "readonly"),
+      hookCommand(".harness/hooks/codex-readonly.mjs", "readonly"),
       source,
       "the read-only role guard for every tool",
     );
-    read(root, "harness/hooks/codex-readonly.mjs");
-  } else {
-    const start =
-      host === "antigravity"
-        ? native["harness-doctor"]?.SessionStart
-        : native.hooks?.SessionStart;
-    const handlers = host === "antigravity" ? start : start?.[0]?.hooks;
-    requireThat(
-      start?.length === 1 &&
-        handlers.length === 1 &&
-        handlers[0].type === "command" &&
-        handlers[0].command === command &&
-        (host === "antigravity"
-          ? native["harness-doctor"].enabled !== false
-          : start[0].matcher === "startup|clear|fork"),
-      source + " must register the new-session doctor for " + host,
+    checkRequiredCodexHandler(
+      native.hooks.PreToolUse,
+      "PreToolUse",
+      ".*",
+      preToolCommand,
+      source,
+      "the pre-tool verification gate for every tool",
     );
-    if (host === "claude") {
-      for (const field of ["async", "asyncRewake"])
-        requireThat(
-          !Object.hasOwn(handlers[0], field) || handlers[0][field] === false,
-          source +
-            " must deliver the SessionStart receipt synchronously. Remove " +
-            field +
-            ".",
-        );
-    }
+    checkRequiredCodexHandler(
+      native.hooks.Stop,
+      "Stop",
+      null,
+      stopCommand,
+      source,
+      "the verification stop gate",
+    );
+    read(root, ".harness/hooks/codex-readonly.mjs");
+  } else if (host === "claude") {
+    checkRequiredClaudeHandler(
+      native.hooks.SessionStart,
+      "SessionStart",
+      "startup|clear|fork",
+      doctorCommand,
+      source,
+      "the new-session doctor",
+    );
+    checkRequiredClaudeHandler(
+      native.hooks.PreToolUse,
+      "PreToolUse",
+      "Bash|Write|Edit|MultiEdit",
+      preToolCommand,
+      source,
+      "the pre-tool verification gate",
+    );
+    checkRequiredClaudeHandler(
+      native.hooks.Stop,
+      "Stop",
+      null,
+      stopCommand,
+      source,
+      "the verification stop gate",
+    );
+  } else {
+    const plugin = native["harness-doctor"];
+    requireThat(
+      object(plugin) && plugin.enabled !== false,
+      source + " must register and enable harness-doctor for antigravity.",
+    );
+    checkRequiredAntigravityFlatHandler(
+      plugin.SessionStart,
+      "SessionStart",
+      doctorCommand,
+      source,
+      "the new-session doctor",
+    );
+    checkRequiredAntigravityGroupedHandler(
+      plugin.PreToolUse,
+      "PreToolUse",
+      "run_command|write_file|edit_file",
+      preToolCommand,
+      source,
+      "the pre-tool verification gate",
+    );
+    checkRequiredAntigravityFlatHandler(
+      plugin.Stop,
+      "Stop",
+      stopCommand,
+      source,
+      "the verification stop gate",
+    );
   }
   const path = inside(root, key);
   const previous = stat(path) ? read(root, key) : undefined;
@@ -1037,9 +1267,9 @@ async function checkCodexConfig(root, agents) {
         name +
         " in agents." +
         name +
-        ". Edit harness/agents/" +
+        ". Edit .harness/agents/" +
         name +
-        ".md or harness/manifest.json instead.",
+        ".md or .harness/manifest.json instead.",
     );
   for (const field of [
     "model",
@@ -1077,6 +1307,7 @@ async function checkCodexConfig(root, agents) {
 async function inspect(root, selected, sync) {
   const manifest = catalog(root),
     index = indexModes(root, selected);
+  verifyConfig(root);
   guide(root, index);
   if (selected.includes("codex")) await checkCodexConfig(root, manifest.agents);
   const outputs = expected(root, manifest, selected, index);
@@ -1148,6 +1379,106 @@ function rulePath(root, input) {
   );
   return key;
 }
+function computeTreeFingerprint(root) {
+  const raw = git(root, [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+  ]);
+  const unique = new Set();
+  for (const entry of raw.split("\0")) {
+    if (!entry) continue;
+    const posixPath = entry.split("\\").join("/");
+    if (posixPath === ".verify" || posixPath.startsWith(".verify/")) continue;
+    unique.add(posixPath);
+  }
+  const sorted = [...unique].sort();
+  const overall = createHash("sha256");
+  for (const posixPath of sorted) {
+    const full = join(root, ...posixPath.split("/"));
+    const info = stat(full);
+    if (!info) continue;
+    let content;
+    if (info.isSymbolicLink()) {
+      content = readlinkSync(full);
+    } else if (info.isFile()) {
+      content = readFileSync(full);
+    } else {
+      continue;
+    }
+    const digest = createHash("sha256").update(content).digest("hex");
+    overall.update(posixPath + "\0" + digest + "\n");
+  }
+  return overall.digest("hex").slice(0, 12);
+}
+
+function initSessionBaseline(root, host) {
+  if (process.stdin.isTTY) return;
+  let raw = "";
+  try {
+    raw = readFileSync(0, "utf8");
+  } catch {
+    return;
+  }
+  if (!raw.trim()) return;
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!object(payload)) return;
+  const sid =
+    host === "antigravity"
+      ? (payload.conversationId ?? payload.session_id)
+      : (payload.session_id ?? payload.conversationId);
+  if (typeof sid !== "string" || !sid.trim()) return;
+  const safeSid = String(sid)
+    .replace(/[^a-zA-Z0-9_-]/g, "_")
+    .slice(0, 128);
+  if (!safeSid) return;
+  try {
+    const verifyDir = join(root, ".verify");
+    const verifyStat = stat(verifyDir);
+    if (
+      verifyStat &&
+      (verifyStat.isSymbolicLink() || !verifyStat.isDirectory())
+    )
+      return;
+    const dir = join(verifyDir, "sessions");
+    const dirStat = stat(dir);
+    if (dirStat && (dirStat.isSymbolicLink() || !dirStat.isDirectory())) return;
+    const sessionPath = join(dir, safeSid + ".json");
+    if (stat(sessionPath)) return;
+    mkdirSync(dir, { recursive: true });
+    const postVerifyStat = stat(verifyDir);
+    const postDirStat = stat(dir);
+    if (
+      !postVerifyStat ||
+      postVerifyStat.isSymbolicLink() ||
+      !postVerifyStat.isDirectory() ||
+      !postDirStat ||
+      postDirStat.isSymbolicLink() ||
+      !postDirStat.isDirectory()
+    )
+      return;
+    const record = {
+      sessionId: sid,
+      host,
+      baselineFp12: computeTreeFingerprint(root),
+      stopAttempts: 0,
+      startedAt: new Date().toISOString(),
+    };
+    writeFileSync(sessionPath, JSON.stringify(record, null, 2) + "\n", {
+      flag: "wx",
+    });
+  } catch {
+    // Non-fatal in read-only sandboxes (EROFS/EACCES) or concurrent startup (EEXIST).
+  }
+}
+
 function receipt(host, message) {
   if (host === "antigravity")
     return { injectSteps: [{ systemMessage: { systemMessage: message } }] };
@@ -1174,14 +1505,15 @@ try {
       if (
         rule.paths.some((glob) => paths.some((p) => posix.matchesGlob(p, glob)))
       ) {
-        const key = "harness/rules/" + rule.name + ".md";
+        const key = ".harness/rules/" + rule.name + ".md";
         console.log(key + "\n" + body(root, key).trimEnd() + "\n");
       }
   } else {
     let selected = hosts;
-    if (command === "session-start" && args.length === 1)
+    if (command === "session-start" && args.length === 1) {
       selected = [parseHost(args[0])];
-    else if (command === "check" && args.length === 2 && args[0] === "--host")
+      initSessionBaseline(root, args[0]);
+    } else if (command === "check" && args.length === 2 && args[0] === "--host")
       selected = [parseHost(args[1])];
     else
       requireThat(

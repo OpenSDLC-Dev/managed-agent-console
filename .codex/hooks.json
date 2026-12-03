@@ -17,7 +17,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "git -c \"alias.console-readonly=!node harness/hooks/codex-readonly.mjs\" console-readonly"
+            "command": "git -c \"alias.console-readonly=!node .harness/hooks/codex-readonly.mjs\" console-readonly"
+          },
+          {
+            "type": "command",
+            "command": "git -c \"alias.console-pre-tool-gate=!node .harness/hooks/pre-tool-gate.mjs codex\" console-pre-tool-gate"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": null,
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.console-stop-gate=!node .harness/hooks/stop-gate.mjs codex\" console-stop-gate"
           }
         ]
       }

@@ -1,0 +1,82 @@
+{
+  "checks": [
+    {
+      "id": "platform-boundary",
+      "when": [
+        "src/lib/platform/**",
+        "src/lib/identity/**",
+        "src/proxy.ts",
+        "src/app/api/**",
+        "src/app/login/**",
+        "src/app/setup/**"
+      ],
+      "check": "Verify the HttpOnly cookie and CSRF boundary, confirm zero browser-held credentials or NEXT_PUBLIC_* secrets, and confirm fail-closed behavior on missing session metadata.",
+      "why": "The Console proxies self-hosted platform authority; leaking credentials or failing open breaks the operator security boundary."
+    },
+    {
+      "id": "probe-ratchet",
+      "when": [
+        "src/lib/identity/**",
+        "src/lib/platform/**",
+        "src/lib/session-trace/**",
+        "src/components/console/**",
+        "src/app/(console)/workspaces/**",
+        "scripts/publish-sha*",
+        "scripts/native-runtime*"
+      ],
+      "check": "Run pnpm probes:check and confirm every adversarial seam retains live probe: test coverage.",
+      "why": "Adversarial seams silently erode if probe: tests are deleted, skipped, or bypassed during refactors."
+    },
+    {
+      "id": "ui-fidelity",
+      "when": ["src/app/**", "src/components/**"],
+      "check": "Verify machine-readable data-* state attributes, single human-string formatter assertions, light and dark theme rendering, and test/fidelity/surfaces.ts alignment.",
+      "why": "UI surfaces must preserve Managed Agents visual fidelity and deterministic state selectors across themes."
+    },
+    {
+      "id": "workspace-isolation",
+      "when": [
+        "src/app/(console)/workspaces/**",
+        "src/lib/routes.ts",
+        "src/proxy.ts"
+      ],
+      "check": "Verify per-tab workspace URL scoping and confirm query caches and SSE streams release cleanly on workspace switch or grant change.",
+      "why": "Stale caches or streams across workspaces can expose one workspace's sessions or resources inside another."
+    },
+    {
+      "id": "harness-integrity",
+      "when": [
+        ".harness/**",
+        "AGENTS.md",
+        "scripts/harness-doctor*",
+        "scripts/verify-check*",
+        ".claude/**",
+        ".codex/**",
+        ".agents/**"
+      ],
+      "check": "Run node scripts/harness-doctor.mjs check, node --test scripts/harness-doctor.test.mjs, and node --test scripts/verify-check.test.mjs.",
+      "why": "Cross-host adapters, rules, skills, and verification gates must remain synchronized and verified across Claude, Codex, and Antigravity."
+    },
+    {
+      "id": "deps-and-build",
+      "when": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "next.config.*",
+        "postcss.config.*",
+        "Dockerfile*",
+        "scripts/build-image.mjs",
+        "scripts/build-version.mjs"
+      ],
+      "check": "Run a clean pnpm build, and also run pnpm image:build when Dockerfile or image build scripts changed.",
+      "why": "Dependency, Next.js config, or container changes can break production builds even when unit tests pass."
+    },
+    {
+      "id": "secrets-and-proof",
+      "when": ["*"],
+      "check": "Confirm zero API keys, tokens, .env secrets, or unmasked reveal screenshots appear in the git diff or .verify/proof/<fp12>/.",
+      "why": "Verification artifacts and diffs must never expose credentials or one-time secrets."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "harness-doctor": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "git -c \"alias.console-doctor=!node scripts/harness-doctor.mjs session-start antigravity\" console-doctor"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.console-pre-tool-gate=!node .harness/hooks/pre-tool-gate.mjs antigravity\" console-pre-tool-gate"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "git -c \"alias.console-stop-gate=!node .harness/hooks/stop-gate.mjs antigravity\" console-stop-gate"
+      }
+    ]
+  }
+}

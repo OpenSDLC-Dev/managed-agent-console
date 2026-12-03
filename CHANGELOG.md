@@ -6,7 +6,9 @@ format. This file holds the **cycle in progress**; released cycles are filed und
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- Project agent harness moved from `harness/` to `.harness/`, added the `verify` skill and renamed `review-branch` to `review`, and enabled cross-host `PreToolUse` and `Stop` verification gates with `.verify/` evidence stamps and `Verified-by:` commit trailers across Claude Code, Codex and Antigravity.
 
 ## Released
 

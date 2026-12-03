@@ -31,10 +31,12 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - name: Check project agent adapters and replay hook contracts
-        run: |
-          node scripts/harness-doctor.mjs check
-          node --test scripts/harness-doctor.test.mjs
+      - name: Check project agent adapters
+        run: node scripts/harness-doctor.mjs check
+      - name: Replay harness-doctor hook contracts
+        run: node --test scripts/harness-doctor.test.mjs
+      - name: Replay verification gate contracts
+        run: node --test scripts/verify-check.test.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check

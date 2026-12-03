@@ -97,7 +97,7 @@ it("rejects PRs and accepts only a single issue number", () => {
 it("connects the start-of-work instructions to a reviewer with only file reading and search", () => {
   const guide = readFileSync("AGENTS.md", "utf8");
   expect(guide).toContain("node scripts/issue-triage.mjs NUMBER");
-  const rolePath = "harness/agents/issue-triage.md";
+  const rolePath = ".harness/agents/issue-triage.md";
   expect(guide).toContain(`(./${rolePath})`);
   const role = readFileSync(".claude/agents/issue-triage.md", "utf8");
   expect(role).toContain(readFileSync(rolePath, "utf8"));

@@ -11,6 +11,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+/.verify/
 # Chrome fidelity shots: regenerated on demand, compared by eye, never a baseline
 fidelity-shots/
 

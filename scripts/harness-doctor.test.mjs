@@ -11,6 +11,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +32,8 @@ const registries = {
 const guide = [
   "# Temporary project",
   "SessionStart runs the doctor. Use node scripts/harness-doctor.mjs check and node scripts/harness-doctor.mjs rules <path>.",
+  "## Done means proven",
+  "Run verify to record .verify/evidence.md and sign commits with Verified-by:.",
   "<!-- BEGIN:nextjs-agent-rules -->",
   "Read node_modules/next/dist/docs/.",
   "<!-- END:nextjs-agent-rules -->",
@@ -103,14 +106,16 @@ function fixture(t) {
   mkdirSync(cwd);
   pass(command(cwd, "git", ["init", "-q"]));
   set(cwd, "AGENTS.md", guide);
+  set(cwd, ".gitignore", "/.verify/\n");
   set(cwd, doctor, get(root, doctor));
+  set(cwd, "scripts/verify-check.mjs", get(root, "scripts/verify-check.mjs"));
   cpSync(
     join(root, "scripts/vendor/smol-toml"),
     join(cwd, "scripts/vendor/smol-toml"),
     { recursive: true },
   );
   set(cwd, ".gitattributes", get(root, ".gitattributes"));
-  cpSync(join(root, "harness"), join(cwd, "harness"), { recursive: true });
+  cpSync(join(root, ".harness"), join(cwd, ".harness"), { recursive: true });
   return { tmp, cwd };
 }
 
@@ -218,9 +223,9 @@ test("malformed JSON never discloses configuration excerpts in diagnostics", (t)
 test("regular-looking skill files with Git symlink mode fail on portable checkouts", (t) => {
   const { cwd } = fixture(t);
   pass(command(cwd, "git", ["config", "core.symlinks", "false"]));
-  const suffix = "skills/review-branch/link.txt";
+  const suffix = "skills/review/link.txt";
   const value = "relative-target";
-  set(cwd, "harness/" + suffix, value);
+  set(cwd, ".harness/" + suffix, value);
   pass(run(cwd, "sync"));
   pass(run(cwd, "check"));
   const oid = pass(
@@ -229,7 +234,7 @@ test("regular-looking skill files with Git symlink mode fail on portable checkou
   for (const [prefix, host] of [
     [".claude/", "claude"],
     [".agents/", "codex"],
-    ["harness/", "antigravity"],
+    [".harness/", "antigravity"],
   ]) {
     const key = prefix + suffix;
     pass(
@@ -272,7 +277,7 @@ test("a prior committed hook policy can migrate without erasing a local handler"
   pass(command(cwd, "git", ["add", "."]));
   commitFixture(cwd);
   for (const host of hosts) {
-    const source = "harness/hooks/" + host + ".json";
+    const source = ".harness/hooks/" + host + ".json";
     const policy = JSON.parse(get(cwd, source));
     startupHandler(policy, host).timeout = 30;
     putJson(cwd, source, policy);
@@ -308,15 +313,16 @@ test("array-like objects cannot register canonical hook groups or handlers", (t)
     ["codex", "PreToolUse", false],
     ["codex", "PreToolUse", true],
     ["antigravity", "SessionStart", false],
+    ["antigravity", "PreToolUse", false],
+    ["antigravity", "PreToolUse", true],
     ["claude", "Stop", true],
     ["antigravity", "Stop", false],
   ]) {
-    const source = "harness/hooks/" + host + ".json";
+    const source = ".harness/hooks/" + host + ".json";
     const good = get(cwd, source);
     const policy = JSON.parse(good);
     const events =
       host === "antigravity" ? policy["harness-doctor"] : policy.hooks;
-    if (event === "Stop") events.Stop = structuredClone(events.SessionStart);
     if (handlers) events[event][0].hooks = arrayLike(events[event][0].hooks);
     else events[event] = arrayLike(events[event]);
     putJson(cwd, source, policy);
@@ -324,7 +330,7 @@ test("array-like objects cannot register canonical hook groups or handlers", (t)
     rmSync(join(cwd, dest));
     for (const args of [["check", "--host", host], ["sync"]]) {
       const result = run(cwd, ...args);
-      fail(result, /harness\/hooks\//);
+      fail(result, /\.harness\/hooks\//);
       assert.ok(result.text.includes(source), result.text);
     }
     assert.equal(existsSync(join(cwd, dest)), false);
@@ -386,7 +392,7 @@ test("a clean clone discovers all three host configurations from subdirectories 
       native.command,
     );
     const raw = pass(
-      command(join(linked, "harness", "rules"), "git", [
+      command(join(linked, ".harness", "rules"), "git", [
         "-c",
         "alias." + alias + "=!" + body,
         alias,
@@ -447,13 +453,13 @@ test("startup names only the current host's drift and leaves the changed role in
     /\.claude\/settings\.json forces a subagent model/,
   );
   putJson(cwd, claudeKey, claudeSettings);
-  let manifest = JSON.parse(get(cwd, "harness/manifest.json"));
+  let manifest = JSON.parse(get(cwd, ".harness/manifest.json"));
   manifest.agents[0].effort = "medium";
-  putJson(cwd, "harness/manifest.json", manifest);
-  fail(run(cwd, "check"), /harness\/manifest.json agent/);
+  putJson(cwd, ".harness/manifest.json", manifest);
+  fail(run(cwd, "check"), /\.harness\/manifest\.json agent/);
   delete manifest.agents[0].effort;
   manifest.agents[0].antigravityTools.push("run_command");
-  putJson(cwd, "harness/manifest.json", manifest);
+  putJson(cwd, ".harness/manifest.json", manifest);
   fail(run(cwd, "check"), /file-read\/search-only/);
 });
 
@@ -491,11 +497,11 @@ test("Codex project settings cannot disable or duplicate registered hooks", (t) 
     'developer_instructions = """\n[features]\nhooks = false\n[[hooks.SessionStart]]\n"""',
   );
   pass(run(cwd, "check", "--host", "codex"));
-  const policy = JSON.parse(get(cwd, "harness/hooks/codex.json"));
+  const policy = JSON.parse(get(cwd, ".harness/hooks/codex.json"));
   policy.hooks.SessionStart[0].matcher = "startup|fork";
-  putJson(cwd, "harness/hooks/codex.json", policy);
+  putJson(cwd, ".harness/hooks/codex.json", policy);
   putJson(cwd, registries.codex, policy);
-  fail(run(cwd, "check"), /harness\/hooks\/codex.json/);
+  fail(run(cwd, "check"), /\.harness\/hooks\/codex\.json/);
 });
 
 function preservesConflict(cwd, host, key, content, pattern) {
@@ -632,13 +638,13 @@ test("Codex preserves unknown top-level fields in its dedicated hook registry an
 
 test("Codex registrations cannot substitute or widen any role owned by the manifest", (t) => {
   const { cwd } = fixture(t);
-  const source = "harness/manifest.json";
+  const source = ".harness/manifest.json";
   const manifest = JSON.parse(get(cwd, source));
   manifest.agents.push({ ...manifest.agents[0], name: "audit-team" });
   set(
     cwd,
-    "harness/agents/audit-team.md",
-    get(cwd, "harness/agents/reviewer.md"),
+    ".harness/agents/audit-team.md",
+    get(cwd, ".harness/agents/reviewer.md"),
   );
   putJson(cwd, source, manifest);
   pass(run(cwd, "sync"));
@@ -740,8 +746,8 @@ test("Claude guards child-only model and effort switches while preserving shared
 
 test("skill attachments retain arbitrary bytes and executable mode", (t) => {
   const { cwd } = fixture(t);
-  const suffix = "skills/review-branch/bin/probe";
-  const input = "harness/" + suffix;
+  const suffix = "skills/review/bin/probe";
+  const input = ".harness/" + suffix;
   const data = Buffer.from([0, 233, 255, 10]);
   set(cwd, input, data);
   if (process.platform !== "win32") chmodSync(join(cwd, input), 0o750);
@@ -760,10 +766,7 @@ test("skill attachments retain arbitrary bytes and executable mode", (t) => {
   }
   pass(run(cwd, "check"));
   rmSync(join(cwd, ".agents", suffix));
-  fail(
-    run(cwd, "check"),
-    /\.agents\/skills\/review-branch\/bin\/probe is missing/,
-  );
+  fail(run(cwd, "check"), /\.agents\/skills\/review\/bin\/probe is missing/);
   pass(run(cwd, "sync"));
   pass(run(cwd, "check"));
 });
@@ -771,13 +774,13 @@ test("skill attachments retain arbitrary bytes and executable mode", (t) => {
 test("rules returns the complete union for planned paths relative to the caller", (t) => {
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
-  for (const rule of JSON.parse(get(cwd, "harness/manifest.json")).rules) {
+  for (const rule of JSON.parse(get(cwd, ".harness/manifest.json")).rules) {
     const native = get(cwd, ".agents/rules/" + rule.name + ".md");
     const glob = JSON.parse(/^globs: (.+)$/m.exec(native)[1]);
     assert.deepEqual(glob.split(","), rule.paths);
   }
   const paths = pass(
-    command(join(cwd, "harness"), process.execPath, [
+    command(join(cwd, ".harness"), process.execPath, [
       join(cwd, doctor),
       "rules",
       "../src/app/callback/route.ts",
@@ -786,14 +789,14 @@ test("rules returns the complete union for planned paths relative to the caller"
     ]),
   );
   for (const name of ["platform-contract", "ui-evidence"]) {
-    const key = "harness/rules/" + name + ".md";
+    const key = ".harness/rules/" + name + ".md";
     assert.ok(paths.includes(key + "\n" + get(cwd, key).trimEnd()));
     assert.equal(paths.split(key).length, 2, "one copy for overlapping inputs");
   }
   assert.equal(pass(run(cwd, "rules", "LICENSE")), "");
   assert.equal(pass(run(cwd, "rules", "examples/nested/src/app/page.ts")), "");
   fail(run(cwd, "rules", "../other/file"), /outside the worktree/);
-  const source = "harness/rules/ui-evidence.md";
+  const source = ".harness/rules/ui-evidence.md";
   set(cwd, source, get(cwd, source) + "\n[missing](./gone.md)\n");
   fail(run(cwd, "check"), /missing path: \.\/gone.md/);
 });
@@ -854,7 +857,7 @@ test("missing tracked Claude settings recover independent settings from this wor
   fail(run(cwd, "check"), /\.claude\/settings.json is missing/);
   assert.ok(!existsSync(join(cwd, key)));
   pass(run(cwd, "sync"));
-  const policy = JSON.parse(get(cwd, "harness/hooks/claude.json"));
+  const policy = JSON.parse(get(cwd, ".harness/hooks/claude.json"));
   assert.deepEqual(JSON.parse(get(cwd, key)), {
     ...staged,
     hooks: policy.hooks,
@@ -922,7 +925,7 @@ test("disabling Claude hooks is a read-only diagnostic in check, sync and startu
 test("the canonical Claude startup hook always delivers context synchronously on clear", (t) => {
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
-  const source = "harness/hooks/claude.json";
+  const source = ".harness/hooks/claude.json";
   const baseline = get(cwd, source);
   for (const option of ["async", "asyncRewake", "missing-clear"]) {
     const policy = JSON.parse(baseline);
@@ -931,7 +934,7 @@ test("the canonical Claude startup hook always delivers context synchronously on
     else group.hooks[0][option] = true;
     putJson(cwd, source, policy);
     putJson(cwd, registries.claude, policy);
-    fail(run(cwd, "check"), /harness\/hooks\/claude\.json/);
+    fail(run(cwd, "check"), /\.harness\/hooks\/claude\.json/);
   }
 });
 
@@ -939,7 +942,7 @@ test("Antigravity validates the enabled flag on required and optional named hook
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
   const host = "antigravity";
-  const source = "harness/hooks/antigravity.json";
+  const source = ".harness/hooks/antigravity.json";
   const base = JSON.parse(get(cwd, source));
   for (const [name, enabled] of [
     ["harness-doctor", "false"],
@@ -956,7 +959,7 @@ test("Antigravity validates the enabled flag on required and optional named hook
       host,
       source,
       JSON.stringify(policy),
-      /harness\/hooks\/antigravity\.json/,
+      /\.harness\/hooks\/antigravity\.json/,
     );
     assert.equal(get(cwd, registries[host]), original);
   }
@@ -973,9 +976,14 @@ test("Antigravity validates the enabled flag on required and optional named hook
 test("required Codex handlers use the synchronous portable command on Windows and other hosts", (t) => {
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
-  const source = "harness/hooks/codex.json";
+  const source = ".harness/hooks/codex.json";
   const base = JSON.parse(get(cwd, source));
-  for (const event of ["SessionStart", "PreToolUse"]) {
+  for (const [event, index] of [
+    ["SessionStart", 0],
+    ["PreToolUse", 0],
+    ["PreToolUse", 1],
+    ["Stop", 0],
+  ]) {
     for (const override of [
       { async: true },
       { async: "false" },
@@ -986,7 +994,7 @@ test("required Codex handlers use the synchronous portable command on Windows an
       { commandWindows: "same", command_windows: "same" },
     ]) {
       const policy = structuredClone(base);
-      const handler = policy.hooks[event][0].hooks[0];
+      const handler = policy.hooks[event][0].hooks[index];
       for (const [field, value] of Object.entries(override))
         handler[field] = value === "same" ? handler.command : value;
       putJson(cwd, registries.codex, policy);
@@ -996,7 +1004,7 @@ test("required Codex handlers use the synchronous portable command on Windows an
         "codex",
         source,
         JSON.stringify(policy),
-        new RegExp("harness/hooks/codex\\.json.*" + event),
+        new RegExp("\\.harness/hooks/codex\\.json.*" + event),
       );
       assert.equal(get(cwd, registries.codex), original);
     }
@@ -1007,7 +1015,7 @@ test("required Codex handlers use the synchronous portable command on Windows an
       { command_windows: "same" },
     ]) {
       const policy = structuredClone(base);
-      const handler = policy.hooks[event][0].hooks[0];
+      const handler = policy.hooks[event][0].hooks[index];
       handler.async = false;
       for (const [field, value] of Object.entries(windows))
         handler[field] = value === "same" ? handler.command : value;
@@ -1021,7 +1029,7 @@ test("required Codex handlers use the synchronous portable command on Windows an
 test("all registered Codex command handlers preserve the native registry and integer tokens", (t) => {
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
-  const source = "harness/hooks/codex.json";
+  const source = ".harness/hooks/codex.json";
   const base = JSON.parse(get(cwd, source));
   const optional = { type: "command", command: "echo progress" };
   function policyWith(handler) {
@@ -1056,7 +1064,10 @@ test("all registered Codex command handlers preserve the native registry and int
       "codex",
       source,
       JSON.stringify(policy),
-      new RegExp("harness/hooks/codex\\.json.*UserPromptSubmit.*" + field, "i"),
+      new RegExp(
+        "\\.harness/hooks/codex\\.json.*UserPromptSubmit.*" + field,
+        "i",
+      ),
     );
     assert.equal(get(cwd, registries.codex), original);
   }
@@ -1108,7 +1119,7 @@ test("all registered Codex command handlers preserve the native registry and int
 test("the complete Codex handler registry rejects invalid tagged variants and preserves native defaults", (t) => {
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
-  const source = "harness/hooks/codex.json";
+  const source = ".harness/hooks/codex.json";
   const dest = registries.codex;
   const base = JSON.parse(get(cwd, source));
   const tool = { type: "mcp_tool", server: "workspace", tool: "status" };
@@ -1223,9 +1234,11 @@ test("the complete Codex handler registry rejects invalid tagged variants and pr
   pass(run(cwd, "sync"));
   assert.deepEqual(JSON.parse(get(cwd, dest)), base);
   const positional = structuredClone(base);
-  for (const event of ["SessionStart", "PreToolUse"]) {
+  for (const event of ["SessionStart", "PreToolUse", "Stop"]) {
     const { matcher, hooks } = base.hooks[event][0];
-    positional.hooks[event] = [[matcher, [["command", hooks[0].command]]]];
+    positional.hooks[event] = [
+      [matcher, hooks.map((h) => ["command", h.command])],
+    ];
   }
   putJson(cwd, source, positional);
   pass(run(cwd, "sync"));
@@ -1283,9 +1296,9 @@ test("checks the 200 physical lines, alternate instructions, and hook policy fro
   set(cwd, "AGENTS.override.md", "shadow");
   fail(run(cwd, "check"), /shadows/);
   rmSync(join(cwd, "AGENTS.override.md"));
-  let policy = JSON.parse(get(cwd, "harness/hooks/codex.json"));
+  let policy = JSON.parse(get(cwd, ".harness/hooks/codex.json"));
   policy.hooks.PreToolUse[0].matcher = "Bash";
-  putJson(cwd, "harness/hooks/codex.json", policy);
+  putJson(cwd, ".harness/hooks/codex.json", policy);
   fail(run(cwd, "check"), /for every tool/);
   assert.ok(existsSync(join(cwd, ".codex/hooks.json")));
 });
@@ -1293,7 +1306,7 @@ test("checks the 200 physical lines, alternate instructions, and hook policy fro
 test("Codex denies mutating and shell tools only in the restricted roles", (t) => {
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
-  const guard = join(cwd, "harness/hooks/codex-readonly.mjs");
+  const guard = join(cwd, ".harness/hooks/codex-readonly.mjs");
   function invoke(event) {
     return pass(
       command(cwd, process.execPath, [guard], {
@@ -1320,9 +1333,9 @@ test("Codex denies mutating and shell tools only in the restricted roles", (t) =
     assert.equal(invoke({ agent_type, tool_name: "read_file" }), "");
   }
   assert.equal(invoke({}), "");
-  const manifest = JSON.parse(get(cwd, "harness/manifest.json"));
+  const manifest = JSON.parse(get(cwd, ".harness/manifest.json"));
   manifest.agents = [];
-  putJson(cwd, "harness/manifest.json", manifest);
+  putJson(cwd, ".harness/manifest.json", manifest);
   set(cwd, ".codex/agents/orphan-audit.toml", 'name = "orphan-audit"\n');
   rmSync(join(cwd, ".codex/agents/reviewer.toml"));
   for (const agent_type of ["orphan-audit", "issue-triage", "reviewer"]) {
@@ -1366,4 +1379,301 @@ test("Codex denies mutating and shell tools only in the restricted roles", (t) =
     malformed.hookSpecificOutput.permissionDecisionReason,
     /PRIVATE/,
   );
+});
+
+test("validates .harness/verify configs, required skills, .gitignore and AGENTS.md verify rules", (t) => {
+  const { cwd } = fixture(t);
+  pass(run(cwd, "sync"));
+  pass(run(cwd, "check"));
+
+  // Unregistered file inside .harness/verify/
+  set(cwd, ".harness/verify/extra.json", "{}\n");
+  fail(
+    run(cwd, "check"),
+    /\.harness\/verify must contain only checks\.json and gate\.json/,
+  );
+  rmSync(join(cwd, ".harness/verify/extra.json"));
+
+  // gate.json validation
+  const goodGate = get(cwd, ".harness/verify/gate.json");
+  putJson(cwd, ".harness/verify/gate.json", { mode: "strict" });
+  fail(run(cwd, "check"), /gate\.json mode must be enforce, observe or off/);
+  putJson(cwd, ".harness/verify/gate.json", { mode: "enforce", extra: true });
+  fail(run(cwd, "check"), /gate\.json must declare exactly mode/);
+  set(cwd, ".harness/verify/gate.json", goodGate);
+
+  // checks.json validation
+  const goodChecks = get(cwd, ".harness/verify/checks.json");
+  const parsedChecks = JSON.parse(goodChecks);
+  putJson(cwd, ".harness/verify/checks.json", { checks: [] });
+  fail(run(cwd, "check"), /nonempty checks array/);
+  putJson(cwd, ".harness/verify/checks.json", {
+    checks: [parsedChecks.checks[0], parsedChecks.checks[0]],
+  });
+  fail(run(cwd, "check"), /Duplicate check id/);
+  putJson(cwd, ".harness/verify/checks.json", {
+    checks: [{ ...parsedChecks.checks[0], id: "Bad_Id" }],
+  });
+  fail(run(cwd, "check"), /Invalid check id/);
+  putJson(cwd, ".harness/verify/checks.json", {
+    checks: [{ ...parsedChecks.checks[0], when: ["../escape/**"] }],
+  });
+  fail(run(cwd, "check"), /Invalid repository-relative glob/);
+  putJson(cwd, ".harness/verify/checks.json", {
+    checks: [
+      {
+        id: "route-group",
+        when: ["src/app/(console)/workspaces/**", "*"],
+        check: "run checks",
+        why: "route group globs and wildcard are valid",
+      },
+    ],
+  });
+  pass(run(cwd, "check"));
+  set(cwd, ".harness/verify/checks.json", goodChecks);
+
+  // .gitignore /.verify/ check
+  set(cwd, ".gitignore", "node_modules/\n");
+  fail(run(cwd, "check"), /\.gitignore must ignore \/\.verify\//);
+  set(cwd, ".gitignore", "/.verify/\n");
+
+  // AGENTS.md verification requirements
+  set(cwd, "AGENTS.md", guide.replace("## Done means proven", "## Done"));
+  fail(run(cwd, "check"), /## Done means proven/);
+  set(cwd, "AGENTS.md", guide.replace("Verified-by:", "Signed-off-by:"));
+  fail(run(cwd, "check"), /Verified-by:/);
+  set(cwd, "AGENTS.md", guide);
+
+  // Required skills in manifest
+  const goodManifest = get(cwd, ".harness/manifest.json");
+  const badManifest = JSON.parse(goodManifest);
+  badManifest.skills = ["review"];
+  putJson(cwd, ".harness/manifest.json", badManifest);
+  rmSync(join(cwd, ".harness/skills/verify"), { recursive: true, force: true });
+  fail(run(cwd, "check"), /must register review and verify/);
+});
+
+test("enforces Antigravity grouped PreToolUse vs flat Stop and required gate hooks across hosts", (t) => {
+  const { cwd } = fixture(t);
+  pass(run(cwd, "sync"));
+
+  // Antigravity PreToolUse must be grouped; Stop must be flat
+  const agSource = ".harness/hooks/antigravity.json";
+  const goodAg = get(cwd, agSource);
+  const flatPreTool = JSON.parse(goodAg);
+  flatPreTool["harness-doctor"].PreToolUse = [
+    flatPreTool["harness-doctor"].PreToolUse[0].hooks[0],
+  ];
+  putJson(cwd, agSource, flatPreTool);
+  fail(
+    run(cwd, "check", "--host", "antigravity"),
+    /\.harness\/hooks\/antigravity\.json.*PreToolUse/,
+  );
+
+  const groupedStop = JSON.parse(goodAg);
+  groupedStop["harness-doctor"].Stop = [
+    { hooks: groupedStop["harness-doctor"].Stop },
+  ];
+  putJson(cwd, agSource, groupedStop);
+  fail(
+    run(cwd, "check", "--host", "antigravity"),
+    /\.harness\/hooks\/antigravity\.json.*Stop/,
+  );
+
+  const asyncStop = JSON.parse(goodAg);
+  asyncStop["harness-doctor"].Stop[0].async = true;
+  putJson(cwd, agSource, asyncStop);
+  fail(run(cwd, "check", "--host", "antigravity"), /Stop synchronously/);
+  set(cwd, agSource, goodAg);
+
+  // Antigravity PreToolUse matcher drift in .agents/hooks.json is repairable via sync
+  const agReg = JSON.parse(get(cwd, registries.antigravity));
+  agReg["harness-doctor"].PreToolUse[0].matcher = "run_command";
+  putJson(cwd, registries.antigravity, agReg);
+  fail(
+    run(cwd, "check", "--host", "antigravity"),
+    /\.agents\/hooks\.json differs/,
+  );
+  pass(run(cwd, "sync"));
+  assert.equal(
+    JSON.parse(get(cwd, registries.antigravity))["harness-doctor"].PreToolUse[0]
+      .matcher,
+    "run_command|write_file|edit_file",
+  );
+
+  // Claude PreToolUse and Stop must be synchronous and registered
+  const claudeSource = ".harness/hooks/claude.json";
+  const goodClaude = get(cwd, claudeSource);
+  const missingStop = JSON.parse(goodClaude);
+  delete missingStop.hooks.Stop;
+  putJson(cwd, claudeSource, missingStop);
+  fail(
+    run(cwd, "check", "--host", "claude"),
+    /\.harness\/hooks\/claude\.json.*Stop/,
+  );
+  const asyncPreTool = JSON.parse(goodClaude);
+  asyncPreTool.hooks.PreToolUse[0].hooks[0].async = true;
+  putJson(cwd, claudeSource, asyncPreTool);
+  fail(
+    run(cwd, "check", "--host", "claude"),
+    /\.harness\/hooks\/claude\.json.*PreToolUse synchronously/,
+  );
+  set(cwd, claudeSource, goodClaude);
+
+  // Missing gate script or shared verify helper fails check
+  const gateScript = join(cwd, ".harness/hooks/pre-tool-gate.mjs");
+  const savedGate = readFileSync(gateScript);
+  rmSync(gateScript);
+  fail(run(cwd, "check"), /\.harness\/hooks\/pre-tool-gate\.mjs is missing/);
+  writeFileSync(gateScript, savedGate);
+
+  const verifyHelper = join(cwd, "scripts/verify-check.mjs");
+  const savedHelper = readFileSync(verifyHelper);
+  rmSync(verifyHelper);
+  fail(run(cwd, "check"), /scripts\/verify-check\.mjs is missing/);
+  writeFileSync(verifyHelper, savedHelper);
+  pass(run(cwd, "check"));
+});
+
+test("session-start initializes .verify/sessions/<safeSid>.json once without overwriting", (t) => {
+  const { cwd } = fixture(t);
+  pass(run(cwd, "sync"));
+  pass(command(cwd, "git", ["add", "."]));
+  commitFixture(cwd);
+
+  // Claude session_id with unsafe traversal characters gets sanitized
+  const claudeOut = pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "claude"],
+      {
+        input: JSON.stringify({ session_id: "sess/123..evil:id" }),
+      },
+    ),
+  );
+  assert.match(
+    JSON.parse(claudeOut).hookSpecificOutput.additionalContext,
+    /harness-doctor: OK/,
+  );
+  const claudeSessionFile = ".verify/sessions/sess_123__evil_id.json";
+  assert.ok(existsSync(join(cwd, claudeSessionFile)));
+  const firstRecord = JSON.parse(get(cwd, claudeSessionFile));
+  assert.equal(firstRecord.sessionId, "sess/123..evil:id");
+  assert.equal(firstRecord.host, "claude");
+  assert.match(firstRecord.baselineFp12, /^[0-9a-f]{12}$/);
+  assert.equal(firstRecord.stopAttempts, 0);
+  assert.ok(firstRecord.startedAt);
+
+  // Antigravity conversationId
+  const agOut = pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "antigravity"],
+      { input: JSON.stringify({ conversationId: "conv-abc-42" }) },
+    ),
+  );
+  assert.match(
+    JSON.parse(agOut).injectSteps[0].systemMessage.systemMessage,
+    /harness-doctor: OK/,
+  );
+  const agRecord = JSON.parse(get(cwd, ".verify/sessions/conv-abc-42.json"));
+  assert.equal(agRecord.host, "antigravity");
+  assert.equal(agRecord.baselineFp12, firstRecord.baselineFp12);
+
+  // Modifying a tracked file and re-running session-start preserves original baselineFp12
+  set(cwd, "README.md", "modified\n");
+  pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "claude"],
+      {
+        input: JSON.stringify({ session_id: "sess/123..evil:id" }),
+      },
+    ),
+  );
+  const secondRecord = JSON.parse(get(cwd, claudeSessionFile));
+  assert.equal(secondRecord.baselineFp12, firstRecord.baselineFp12);
+
+  // New session sees the updated fingerprint
+  pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "codex"],
+      {
+        input: JSON.stringify({ session_id: "codex-new" }),
+      },
+    ),
+  );
+  const codexRecord = JSON.parse(get(cwd, ".verify/sessions/codex-new.json"));
+  assert.equal(codexRecord.host, "codex");
+  assert.notEqual(codexRecord.baselineFp12, firstRecord.baselineFp12);
+
+  // Malformed stdin is non-fatal
+  const badIn = pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "claude"],
+      {
+        input: "{not-json",
+      },
+    ),
+  );
+  assert.match(
+    JSON.parse(badIn).hookSpecificOutput.additionalContext,
+    /harness-doctor: OK/,
+  );
+
+  // Symlinked .verify, .verify/sessions, or session file must not be followed
+  if (process.platform !== "win32") {
+    const outside = join(cwd, "..", "outside-verify");
+    mkdirSync(outside, { recursive: true });
+
+    // Symlinked session file
+    const linkFile = join(cwd, ".verify", "sessions", "linked-file.json");
+    const targetFile = join(outside, "stolen.json");
+    symlinkSync(targetFile, linkFile);
+    pass(
+      command(
+        cwd,
+        process.execPath,
+        [join(cwd, doctor), "session-start", "claude"],
+        { input: JSON.stringify({ session_id: "linked-file" }) },
+      ),
+    );
+    assert.equal(existsSync(targetFile), false);
+
+    // Symlinked .verify/sessions directory
+    rmSync(join(cwd, ".verify", "sessions"), { recursive: true, force: true });
+    symlinkSync(outside, join(cwd, ".verify", "sessions"));
+    pass(
+      command(
+        cwd,
+        process.execPath,
+        [join(cwd, doctor), "session-start", "claude"],
+        { input: JSON.stringify({ session_id: "via-sessions-link" }) },
+      ),
+    );
+    assert.equal(existsSync(join(outside, "via-sessions-link.json")), false);
+
+    // Symlinked .verify directory
+    rmSync(join(cwd, ".verify"), { recursive: true, force: true });
+    symlinkSync(outside, join(cwd, ".verify"));
+    pass(
+      command(
+        cwd,
+        process.execPath,
+        [join(cwd, doctor), "session-start", "claude"],
+        { input: JSON.stringify({ session_id: "via-verify-link" }) },
+      ),
+    );
+    assert.equal(
+      existsSync(join(outside, "sessions", "via-verify-link.json")),
+      false,
+    );
+  }
 });

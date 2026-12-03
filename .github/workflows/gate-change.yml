@@ -1,0 +1,88 @@
+name: gate-change
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  gate-change:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Require gate-change label for locked verification gate edits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          node --input-type=module <<'EOF'
+          import { execFileSync } from "node:child_process";
+          import { posix } from "node:path";
+
+          const lockedGatePaths = [
+            ".harness/verify/**",
+            ".harness/hooks/**",
+            ".harness/skills/verify/**",
+            "scripts/verify-check.mjs",
+            "scripts/harness-doctor.mjs",
+            ".claude/settings.json",
+            ".codex/hooks.json",
+            ".agents/hooks.json",
+            ".github/workflows/gate-change.yml",
+            ".github/workflows/ci.yml",
+          ];
+
+          function matchGlob(filePath, pattern) {
+            const normalized = filePath.replaceAll("\\", "/");
+            if (pattern === "*" || pattern === "**") return normalized.length > 0;
+            if (pattern.endsWith("/**")) {
+              const prefix = pattern.slice(0, -2);
+              if (!/[*?[\]{}]/.test(prefix)) return normalized.startsWith(prefix);
+            }
+            return posix.matchesGlob(normalized, pattern);
+          }
+
+          const baseSha = process.env.BASE_SHA;
+          const headSha = process.env.HEAD_SHA;
+          if (!baseSha || !headSha) {
+            console.error("FAIL: BASE_SHA and HEAD_SHA must be set.");
+            process.exit(1);
+          }
+
+          const labels = JSON.parse(process.env.PR_LABELS || "[]");
+          const diff = execFileSync(
+            "git",
+            ["diff", "-z", "--no-renames", "--name-only", `${baseSha}...${headSha}`],
+            { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+          );
+          const changed = diff.split("\0").filter(Boolean);
+          const lockedChanged = changed.filter((file) =>
+            lockedGatePaths.some((pattern) => matchGlob(file, pattern)),
+          );
+
+          if (lockedChanged.length === 0) {
+            console.log("gate-change: OK (no locked gate files modified).");
+            process.exit(0);
+          }
+
+          if (!Array.isArray(labels) || !labels.includes("gate-change")) {
+            console.error(
+              `FAIL: locked gate file(s) modified without the "gate-change" PR label: ${lockedChanged.join(", ")}`,
+            );
+            process.exit(1);
+          }
+
+          console.log(
+            `gate-change: OK ("gate-change" label present for: ${lockedChanged.join(", ")}).`,
+          );
+          EOF
