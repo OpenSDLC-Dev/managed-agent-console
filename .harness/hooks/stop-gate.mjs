@@ -11,7 +11,9 @@ import {
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
+import * as verifyCheck from "../../scripts/verify-check.mjs";
+
+const {
   appendGateLog,
   assertSafeVerifyPath,
   classifyScope,
@@ -24,7 +26,7 @@ import {
   sanitizeSessionId,
   verifyStatus,
   writeBlockedEscalation,
-} from "../../scripts/verify-check.mjs";
+} = verifyCheck;
 
 const HOSTS = new Set(["claude", "codex", "antigravity"]);
 
@@ -241,6 +243,7 @@ function main() {
   }
 
   const status = verifyStatus(root);
+  const statusFp12 = status.fp12 || liveFp12;
   const verifiedPass = status.ok && status.verdict === "PASS";
   const verifiedBlocked =
     status.ok && status.verdict === "BLOCKED" && hasNonEmptyNeedsHuman(root);
@@ -281,7 +284,7 @@ function main() {
       }),
       stopAttempts: nextAttempts,
       lastAttemptAt: new Date().toISOString(),
-      lastFp12: liveFp12,
+      lastFp12: statusFp12,
     });
     if (!saved) {
       // Unwritable or symlinked .verify cannot persist attempt counter; avoid infinite loop.
@@ -290,7 +293,7 @@ function main() {
     }
     respondBlockStop(
       host,
-      `Verification required before stopping (attempt ${nextAttempts}/3 for fp:${liveFp12}): ${reasonSummary}. Follow .harness/skills/verify/SKILL.md and run \`node scripts/verify-check.mjs stamp\`.`,
+      `Verification required before stopping (attempt ${nextAttempts}/3 for fp:${statusFp12}): ${reasonSummary}. Follow .harness/skills/verify/SKILL.md and run \`node scripts/verify-check.mjs stamp\`.`,
     );
     return;
   }
@@ -298,7 +301,7 @@ function main() {
   appendNeedsHumanDiagnostic(root, {
     host,
     sid: safeSid,
-    fp12: liveFp12,
+    fp12: statusFp12,
     reasons: reasonSummary,
   });
   let escalatedScope = "non-runtime";
@@ -310,7 +313,7 @@ function main() {
   }
   try {
     writeBlockedEscalation(root, {
-      fp12: liveFp12,
+      fp12: statusFp12,
       scope: escalatedScope,
       reason: reasonSummary,
     });
@@ -326,7 +329,7 @@ function main() {
     }),
     stopAttempts: 0,
     escalatedAt: new Date().toISOString(),
-    lastFp12: liveFp12,
+    lastFp12: statusFp12,
   });
   respondAllowStop(host);
 }

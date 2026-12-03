@@ -24,6 +24,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
           node --input-type=module <<'EOF'
           import { execFileSync } from "node:child_process";
@@ -86,6 +87,29 @@ jobs:
             }
           }
           const changed = [...changedSet];
+          const expectedChanged = Number.parseInt(
+            process.env.CHANGED_FILES ?? "",
+            10,
+          );
+          const incompleteListing =
+            files.length >= 3000 ||
+            (Number.isInteger(expectedChanged) &&
+              expectedChanged >= 0 &&
+              files.length < expectedChanged);
+
+          if (incompleteListing) {
+            if (!Array.isArray(labels) || !labels.includes("gate-change")) {
+              console.error(
+                `FAIL: pull request file listing is incomplete (received ${files.length} files, expected ${Number.isInteger(expectedChanged) ? expectedChanged : "unknown"}; GitHub limits PR file listing to 3000 entries); add the "gate-change" label to proceed.`,
+              );
+              process.exit(1);
+            }
+            console.log(
+              `gate-change: OK ("gate-change" label present for incomplete listing: ${files.length} files received).`,
+            );
+            process.exit(0);
+          }
+
           const lockedChanged = changed.filter((file) =>
             lockedGatePaths.some((pattern) => matchGlob(file, pattern)),
           );

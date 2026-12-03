@@ -49,7 +49,7 @@ SCOPE: runtime
 TESTS: pnpm test (N passed, 0 failed, 0 skipped); ...
 TRIGGERED:
 - <check-id>: pass — <what was run and verified, citing .verify/proof/<fp12>/<file>>
-E2E: Ran Playwright against Mock Edge at http://127.0.0.1:3100 (happy path + >=2 edge cases); proof in .verify/proof/<fp12>/<file>
+E2E: Ran Playwright against Mock Edge at http://127.0.0.1:3100 (passed: happy path + >=2 edge cases); proof in .verify/proof/<fp12>/<file>
 NOT CHECKED: <explicit boundaries not tested, e.g. live platform deployment>
 VERIFIED-BY: lint, typecheck, unit, probes, e2e (fp:<fp12>)
 ```

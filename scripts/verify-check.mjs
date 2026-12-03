@@ -3,16 +3,20 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
+  copyFileSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -252,7 +256,11 @@ export function computeIndexFingerprint(root, indexFile, extraEnv) {
     if (tab === -1) continue;
     const [mode, oid, stage] = row.slice(0, tab).split(" ");
     const rel = row.slice(tab + 1).replaceAll("\\", "/");
-    if (isVerifyPath(rel)) continue;
+    if (isVerifyPath(rel)) {
+      throw new Error(
+        `Local verification artifact must not be staged for commit: ${rel}`,
+      );
+    }
     if (stage !== "0") {
       throw new Error(`Unresolved merge conflict in Git index: ${rel}`);
     }
@@ -303,6 +311,53 @@ export function computeIndexFingerprint(root, indexFile, extraEnv) {
     overall.update(mode + "\0" + rel + "\0" + blobDigests.get(oid) + "\n");
   }
   return overall.digest("hex").slice(0, 12);
+}
+
+export function computeProjectedWorktreeFingerprint(root) {
+  const tmpDir = mkdtempSync(join(tmpdir(), "console-verify-wt-"));
+  try {
+    const indexPathRaw = git(root, [
+      "rev-parse",
+      "--git-path",
+      "index",
+    ]).replace(/\r?\n$/, "");
+    const realIndexPath = resolve(root, indexPathRaw);
+    const objectsPathRaw = git(root, [
+      "rev-parse",
+      "--git-path",
+      "objects",
+    ]).replace(/\r?\n$/, "");
+    const realObjectsPath = resolve(root, objectsPathRaw);
+
+    const wtTmpIndex = join(tmpDir, "index");
+    const wtTmpObjects = join(tmpDir, "objects");
+    mkdirSync(wtTmpObjects, { recursive: true });
+
+    const realIndexStat = statNoThrow(realIndexPath);
+    if (realIndexStat?.isFile()) {
+      copyFileSync(realIndexPath, wtTmpIndex);
+      utimesSync(wtTmpIndex, realIndexStat.atime, realIndexStat.mtime);
+    }
+
+    const wtShadowEnv = {
+      GIT_INDEX_FILE: wtTmpIndex,
+      GIT_OBJECT_DIRECTORY: wtTmpObjects,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: realObjectsPath,
+    };
+
+    git(root, ["--literal-pathspecs", "add", "-A", "--", "."], {
+      env: wtShadowEnv,
+    });
+    git(
+      root,
+      ["rm", "--cached", "-r", "--ignore-unmatch", "--quiet", "--", ".verify"],
+      { env: wtShadowEnv },
+    );
+
+    return computeIndexFingerprint(root, wtTmpIndex, wtShadowEnv);
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
 function hasCommit(root, ref) {
@@ -596,6 +651,93 @@ function extractProofReferences(text) {
   return refs;
 }
 
+const PROOF_PATH_RE =
+  /\.verify[/\\]proof[/\\][0-9a-f]{12}[/\\][^\s,;)\]`"'<>]+/gi;
+
+const RUNTIME_TARGET_RE =
+  /\b(?:playwright|browser|127\.0\.0\.1(?::3100)?|localhost|mock[- ]edge|real[- ]app|http|spec\.ts)\b|https?:\/\//i;
+
+const RUNTIME_NEGATION_RE =
+  /\b(?:not\s+run|was\s+not|were\s+not|did\s+not|didn't|wasn't|never|skip(?:ped|ping|s)?|omit(?:ted|ting|s)?|defer(?:red|ring|s)?|pending|untested|without|failed)\b|\bn\/a\b/i;
+
+const RUNTIME_OUTCOME_RE =
+  /\b(?:pass(?:ed)?|verif(?:ied|y)|status\s+2\d\d|\d+\s+passed|succeeded)\b/i;
+
+const RUNTIME_PROOF_TEXT_RE =
+  /\b(?:playwright|chromium|firefox|webkit|browser|127\.0\.0\.1(?::\d+)?|localhost(?::\d+)?|mock[- ]edge|status|200)\b|http\/|https?:\/\/|\.spec\.ts\b/i;
+
+function resolveValidProofFile(root, rawRel, fp12) {
+  const candidates = [rawRel, rawRel.replace(/[.:!?]+$/, "")];
+  for (const candidate of candidates) {
+    const safeRel = validateSafeRelativeProofPath(candidate, fp12);
+    if (!safeRel) continue;
+    let fullPath;
+    try {
+      fullPath = assertSafeVerifyPath(root, safeRel);
+    } catch {
+      continue;
+    }
+    const st = statNoThrow(fullPath);
+    if (st && st.isFile() && st.size > 0) {
+      return safeRel;
+    }
+  }
+  return null;
+}
+
+function hasBinaryCaptureMagic(bytes) {
+  if (bytes.length >= 4) {
+    if (
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    ) {
+      return true;
+    }
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+      return true;
+    }
+    if (
+      bytes[0] === 0x50 &&
+      bytes[1] === 0x4b &&
+      bytes[2] === 0x03 &&
+      bytes[3] === 0x04
+    ) {
+      return true;
+    }
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isValidRuntimeProofArtifact(root, relPath) {
+  let bytes;
+  try {
+    bytes = readFileSync(assertSafeVerifyPath(root, relPath));
+  } catch {
+    return false;
+  }
+  if (bytes.length === 0) return false;
+  if (hasBinaryCaptureMagic(bytes)) return true;
+  const text = decodeUtf8IfText(bytes);
+  if (text === null) return true;
+  if (/\b[1-9]\d*\s+failed\b/i.test(text)) return false;
+  return RUNTIME_PROOF_TEXT_RE.test(text);
+}
+
 function validateE2eSection(
   root,
   e2eText,
@@ -617,23 +759,7 @@ function validateE2eSection(
       );
       continue;
     }
-    const candidates = [rawRel, rawRel.replace(/[.:!?]+$/, "")];
-    let resolvedRel = null;
-    for (const candidate of candidates) {
-      const safeRel = validateSafeRelativeProofPath(candidate, fp12);
-      if (!safeRel) continue;
-      let fullPath;
-      try {
-        fullPath = assertSafeVerifyPath(root, safeRel);
-      } catch {
-        continue;
-      }
-      const st = statNoThrow(fullPath);
-      if (st && st.isFile() && st.size > 0) {
-        resolvedRel = safeRel;
-        break;
-      }
-    }
+    const resolvedRel = resolveValidProofFile(root, rawRel, fp12);
     if (resolvedRel) {
       validFiles.push(resolvedRel);
     } else {
@@ -649,26 +775,60 @@ function validateE2eSection(
 
   const effectiveScope = actualScope === "runtime" ? "runtime" : declaredScope;
   if (effectiveScope === "runtime") {
-    const proseWithoutProofPaths = e2eText.replace(
-      /\.verify[/\\]proof[/\\][0-9a-f]{12}[/\\][^\s,;)\]`"'<>]+/gi,
-      " ",
-    );
-    const hasRuntimeKeyword =
-      /\b(?:playwright|browser|127\.0\.0\.1(?::3100)?|localhost|mock[- ]edge|real[- ]app|http|spec\.ts)\b|https?:\/\//i.test(
-        proseWithoutProofPaths,
-      );
-    const hasOutcomeObservation =
-      /\b(?:pass(?:ed)?|verif(?:ied|y)|observ(?:ed|e)|ran|exercis(?:ed|e)|status\s+\d{3}|\d+\s+passed)\b/i.test(
-        proseWithoutProofPaths,
-      );
-    if (!hasRuntimeKeyword) {
+    const proseWithoutProofPaths = e2eText.replace(PROOF_PATH_RE, " ");
+    const hasAnyRuntimeKeyword = RUNTIME_TARGET_RE.test(proseWithoutProofPaths);
+    let hasValidRuntimeClause = false;
+    let hasValidRuntimeLineWithProof = false;
+    let hasValidRuntimeProofOnRuntimeLine = false;
+
+    for (const rawLine of e2eText.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const lineProse = line.replace(PROOF_PATH_RE, " ");
+      const clauses = lineProse.split(";");
+      const lineHasValidClause = clauses.some((clause) => {
+        if (!RUNTIME_TARGET_RE.test(clause)) return false;
+        const clauseForNegation = clause
+          .replace(/\b0\s+(?:failed|skipped)\b/gi, " ")
+          .replace(/\b(?:failed|skipped)\s*=\s*0\b/gi, " ");
+        if (RUNTIME_NEGATION_RE.test(clauseForNegation)) return false;
+        return RUNTIME_OUTCOME_RE.test(clause);
+      });
+      if (!lineHasValidClause) continue;
+
+      hasValidRuntimeClause = true;
+      const lineValidFiles = [];
+      for (const { fp, rawRel } of extractProofReferences(line)) {
+        if (fp !== fp12) continue;
+        const resolvedRel = resolveValidProofFile(root, rawRel, fp12);
+        if (resolvedRel) lineValidFiles.push(resolvedRel);
+      }
+      if (lineValidFiles.length > 0) {
+        hasValidRuntimeLineWithProof = true;
+        if (
+          lineValidFiles.some((rel) => isValidRuntimeProofArtifact(root, rel))
+        ) {
+          hasValidRuntimeProofOnRuntimeLine = true;
+          break;
+        }
+      }
+    }
+
+    if (!hasAnyRuntimeKeyword) {
       reasons.push(
         "E2E for runtime changes must describe real-app or Playwright verification outside proof file paths.",
       );
-    }
-    if (!hasOutcomeObservation) {
+    } else if (!hasValidRuntimeClause) {
       reasons.push(
-        "E2E for runtime changes must record an observed verification outcome (e.g. ran, passed, verified, observed, status 200) outside proof file paths.",
+        "E2E for runtime changes must record an observed verification outcome (e.g. passed, verified, status 200, succeeded) in the same non-negated clause as the real-app or Playwright verification outside proof file paths.",
+      );
+    } else if (!hasValidRuntimeLineWithProof) {
+      reasons.push(
+        `E2E for runtime changes must cite an existing non-empty proof file under .verify/proof/${fp12}/ on the same line item as the real-app or Playwright verification outcome.`,
+      );
+    } else if (!hasValidRuntimeProofOnRuntimeLine) {
+      reasons.push(
+        "E2E proof artifact cited for runtime verification must be a binary capture/archive or text log containing runtime/E2E execution evidence with 0 failures.",
       );
     }
   } else if (!/\bnon-runtime\b/i.test(e2eText)) {
@@ -783,7 +943,12 @@ function extractAddedDiffLines(diffText) {
   return added.join("\n");
 }
 
-export function scanForSecrets(root, baseRef, fp12) {
+export function scanForSecrets(
+  root,
+  baseRef,
+  fp12,
+  { includeProof = true } = {},
+) {
   const findings = [];
   const diffBase = resolveDiffBase(root, baseRef);
   const hasHead = hasCommit(root, "HEAD");
@@ -791,24 +956,56 @@ export function scanForSecrets(root, baseRef, fp12) {
     ? [
         {
           label: "git diff",
-          args: ["diff", "--no-renames", "--unified=0", diffBase],
+          args: [
+            "diff",
+            "-a",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--unified=0",
+            diffBase,
+          ],
           required: true,
         },
         {
           label: "git diff --cached",
-          args: ["diff", "--cached", "--no-renames", "--unified=0", diffBase],
+          args: [
+            "diff",
+            "--cached",
+            "-a",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--unified=0",
+            diffBase,
+          ],
           required: true,
         },
       ]
     : [
         {
           label: "git diff --cached",
-          args: ["diff", "--cached", "--no-renames", "--unified=0"],
+          args: [
+            "diff",
+            "--cached",
+            "-a",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--unified=0",
+          ],
           required: hasHead,
         },
         {
           label: "git diff",
-          args: ["diff", "--no-renames", "--unified=0"],
+          args: [
+            "diff",
+            "-a",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            "--unified=0",
+          ],
           required: false,
         },
       ];
@@ -848,15 +1045,17 @@ export function scanForSecrets(root, baseRef, fp12) {
     }
   }
 
-  const proofFiles = [];
-  walkProofFiles(root, `.verify/proof/${fp12}`, proofFiles);
-  for (const rel of proofFiles) {
-    const fullPath = assertSafeVerifyPath(root, rel);
-    const st = statNoThrow(fullPath);
-    if (!st || !st.isFile()) continue;
-    const text = decodeUtf8IfText(readFileSync(fullPath));
-    if (text !== null) {
-      scanTextForSecrets(text, rel, findings);
+  if (includeProof) {
+    const proofFiles = [];
+    walkProofFiles(root, `.verify/proof/${fp12}`, proofFiles);
+    for (const rel of proofFiles) {
+      const fullPath = assertSafeVerifyPath(root, rel);
+      const st = statNoThrow(fullPath);
+      if (!st || !st.isFile()) continue;
+      const text = decodeUtf8IfText(readFileSync(fullPath));
+      if (text !== null) {
+        scanTextForSecrets(text, rel, findings);
+      }
     }
   }
 
@@ -1134,25 +1333,27 @@ export function verifyStatus(root) {
     }
   }
 
-  try {
-    const liveHashes = collectProofHashes(root, fp12);
-    const liveKeys = Object.keys(liveHashes).sort(lexCompare);
-    const stampedKeys = Object.keys(stamp.proofHashes).sort(lexCompare);
-    const extraFiles = liveKeys.filter(
-      (k) => !Object.hasOwn(stamp.proofHashes, k),
-    );
-    if (extraFiles.length > 0) {
-      reasons.push(
-        `Unstamped proof file(s) added after stamp: ${extraFiles.join(", ")}`,
+  if (stamp.verdict === "PASS") {
+    try {
+      const liveHashes = collectProofHashes(root, fp12);
+      const liveKeys = Object.keys(liveHashes).sort(lexCompare);
+      const stampedKeys = Object.keys(stamp.proofHashes).sort(lexCompare);
+      const extraFiles = liveKeys.filter(
+        (k) => !Object.hasOwn(stamp.proofHashes, k),
       );
-    } else if (
-      liveKeys.length !== stampedKeys.length ||
-      liveKeys.some((k, idx) => k !== stampedKeys[idx])
-    ) {
-      reasons.push("Proof artifact set does not match stamp.");
+      if (extraFiles.length > 0) {
+        reasons.push(
+          `Unstamped proof file(s) added after stamp: ${extraFiles.join(", ")}`,
+        );
+      } else if (
+        liveKeys.length !== stampedKeys.length ||
+        liveKeys.some((k, idx) => k !== stampedKeys[idx])
+      ) {
+        reasons.push("Proof artifact set does not match stamp.");
+      }
+    } catch (error) {
+      reasons.push(error.message);
     }
-  } catch (error) {
-    reasons.push(error.message);
   }
 
   return {
@@ -1268,7 +1469,9 @@ export function runStamp(root, { allowGateChange = false, base } = {}) {
     reasons,
   );
 
-  const secretFindings = scanForSecrets(root, baseRef, fp12);
+  const secretFindings = scanForSecrets(root, baseRef, fp12, {
+    includeProof: verdict === "PASS",
+  });
   for (const finding of secretFindings) {
     reasons.push(`Secret scan failed (${finding}).`);
   }
@@ -1279,7 +1482,7 @@ export function runStamp(root, { allowGateChange = false, base } = {}) {
     );
   }
 
-  const proofHashes = collectProofHashes(root, fp12);
+  const proofHashes = verdict === "PASS" ? collectProofHashes(root, fp12) : {};
   if (verdict === "PASS") {
     const proofPaths = Object.keys(proofHashes);
     if (proofPaths.length === 0) {
@@ -1419,7 +1622,7 @@ export function writeBlockedEscalation(
   }
 
   const evidenceSha256 = sha256Hex(readFileSync(evidencePath));
-  const proofHashes = collectProofHashes(root, effectiveFp12);
+  const proofHashes = {};
   const stampCore = {
     version: 1,
     fp12: effectiveFp12,

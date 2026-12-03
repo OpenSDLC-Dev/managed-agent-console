@@ -12,14 +12,17 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
+import * as verifyCheck from "../../scripts/verify-check.mjs";
+
+const {
   appendGateLog,
   computeIndexFingerprint,
+  computeProjectedWorktreeFingerprint,
   git,
   readGateMode,
   resolveRepoRoot,
   verifyStatus,
-} from "../../scripts/verify-check.mjs";
+} = verifyCheck;
 
 const HOSTS = new Set(["claude", "codex", "antigravity"]);
 const STAMP_REL = ".verify/.verify-stamp.json";
@@ -1248,6 +1251,12 @@ function inspectSegments(
       }
     }
 
+    const commitMutates = sawMutatingBeforeCommit || segMutatesViaRedirect;
+    if (segMutatesViaRedirect) {
+      sawMutatingBeforeCommit = true;
+      hasNonBenign = true;
+    }
+
     commits.push({
       effectiveCwd: currentCwd,
       gitCwd,
@@ -1256,7 +1265,7 @@ function inspectSegments(
       include,
       pathspecs,
       hasPathspecFromFile,
-      precededByMutation: sawMutatingBeforeCommit,
+      precededByMutation: commitMutates,
       precedingGitAdds: [...precedingGitAdds],
       amend,
       noEdit,
@@ -1441,34 +1450,59 @@ function verifyCommittedTreeMatchesStamp(
       if (commit.all) {
         return `git commit -a with explicit pathspecs cannot be verified against fp:${expectedFp12}.`;
       }
-      const matchedRaw = git(
+      const headExists = hasHeadCommit(commitRoot);
+      const matchedSet = new Set();
+      const matchedIndexRaw = git(
         commitTargetDir,
-        ["ls-files", "-z", "--", ...commit.pathspecs],
+        ["ls-files", "-z", "--full-name", "--", ...commit.pathspecs],
         { env: shadowEnv },
       );
-      const matchedPaths = matchedRaw
-        .split("\0")
-        .filter(Boolean)
-        .map((p) => p.replaceAll("\\", "/"));
+      for (const p of matchedIndexRaw.split("\0")) {
+        if (p) matchedSet.add(p.replaceAll("\\", "/"));
+      }
+      if (headExists) {
+        const matchedHeadRaw = git(
+          commitTargetDir,
+          [
+            "ls-tree",
+            "-r",
+            "--name-only",
+            "--full-name",
+            "-z",
+            "HEAD",
+            "--",
+            ...commit.pathspecs,
+          ],
+          { env: shadowEnv },
+        );
+        for (const p of matchedHeadRaw.split("\0")) {
+          if (p) matchedSet.add(p.replaceAll("\\", "/"));
+        }
+      }
+      const matchedPaths = [...matchedSet];
 
       if (!commit.include) {
         rmSync(tmpIndex, { force: true });
-        if (hasHeadCommit(commitRoot)) {
+        if (headExists) {
           git(commitRoot, ["read-tree", "HEAD"], { env: shadowEnv });
         }
       }
       if (matchedPaths.length > 0) {
-        git(commitRoot, ["add", "-A", "--", ...matchedPaths], {
-          env: shadowEnv,
-        });
+        git(
+          commitRoot,
+          ["--literal-pathspecs", "add", "-A", "--", ...matchedPaths],
+          { env: shadowEnv },
+        );
       }
     } else if (commit.all) {
       git(commitRoot, ["add", "-u"], { env: shadowEnv });
     }
 
     const indexFp12 = computeIndexFingerprint(commitRoot, tmpIndex, shadowEnv);
-    if (indexFp12 !== expectedFp12) {
-      return `Committed tree (fp:${indexFp12}) differs from verified working tree (fp:${expectedFp12}) due to unstaged edits, stale index, or untracked non-ignored files. Stage all verified changes before committing.`;
+    const projectedWorktreeFp12 =
+      computeProjectedWorktreeFingerprint(commitRoot);
+    if (indexFp12 !== projectedWorktreeFp12) {
+      return `Committed tree (fp:${indexFp12}) differs from verified working tree (fp:${expectedFp12}, staged target fp:${projectedWorktreeFp12}) due to unstaged edits, stale index, or untracked non-ignored files. Stage all verified changes before committing.`;
     }
     return null;
   } catch (error) {
