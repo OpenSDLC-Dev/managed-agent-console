@@ -16,6 +16,10 @@ const eslintConfig = defineConfig([
     // locally the two scripts run in either order and its vendored reporter
     // assets would otherwise fail `--max-warnings 0`.
     "coverage/**",
+    // Verification evidence, proof artifacts, session state and stamps.
+    ".verify/**",
+    // Local Claude Code worktrees (gitignored by `.claude/*`).
+    ".claude/worktrees/**",
     // Published parser sources are copied verbatim for offline harness startup.
     "scripts/vendor/smol-toml/*.js",
   ]),

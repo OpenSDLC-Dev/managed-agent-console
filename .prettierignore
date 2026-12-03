@@ -3,6 +3,9 @@ pnpm-lock.yaml
 node_modules
 playwright-report
 test-results
+.verify
+.impeccable
+.claude/worktrees
 src/components/ui
 
 # release-please rewrites this file compactly on every release PR; prettier

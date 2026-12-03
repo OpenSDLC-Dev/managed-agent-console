@@ -13,6 +13,27 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.console-pre-tool-gate=!node .harness/hooks/pre-tool-gate.mjs claude\" console-pre-tool-gate"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -c \"alias.console-stop-gate=!node .harness/hooks/stop-gate.mjs claude\" console-stop-gate"
+          }
+        ]
+      }
     ]
   }
 }

@@ -9,6 +9,7 @@ node_modules
 coverage
 playwright-report
 test-results
+.verify
 # Parallel-session worktrees: each is a whole extra checkout under the repo root,
 # so without this every live worktree lands in the build context.
 .claude/worktrees

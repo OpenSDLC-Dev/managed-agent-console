@@ -4,7 +4,7 @@
  * fixture-conformance suite (`./schemas.test.ts`).
  *
  * Transcribed from the platform checkout (file:line cites below). Follow
- * harness/rules/platform-contract.md when updating these types. Reference-wire
+ * .harness/rules/platform-contract.md when updating these types. Reference-wire
  * audit against `@anthropic-ai/sdk`'s generated types: docs/wire-divergences.md.
  *
  * **Verification instrument only.** Nothing here runs in the browser or the

@@ -74,7 +74,7 @@ it("locks release publication behind the read-only default-branch validator", ()
   }
 });
 
-it.skipIf(process.platform !== "linux")(
+it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
   "validates pinned release and backfill revisions using offline Git and release fixtures",
   () => {
     const dir = mkdtempSync(join(tmpdir(), "console-release-"));
@@ -159,7 +159,7 @@ it.skipIf(process.platform !== "linux")(
   },
 );
 
-it.skipIf(process.platform !== "linux")(
+it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
   "keeps rolling aliases forward-only and records the digest for the exact version",
   () => {
     const dir = mkdtempSync(join(tmpdir(), "console-manifest-"));

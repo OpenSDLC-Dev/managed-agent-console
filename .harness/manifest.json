@@ -1,5 +1,5 @@
 {
-  "skills": ["review-branch"],
+  "skills": ["review", "verify"],
   "rules": [
     { "name": "platform-contract", "paths": ["src/**", "test/**"] },
     {

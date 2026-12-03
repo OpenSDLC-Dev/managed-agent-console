@@ -17,7 +17,7 @@ import {
 } from "@/lib/routes";
 
 /**
- * Feature detection follows harness/rules/platform-contract.md for surfaces
+ * Feature detection follows .harness/rules/platform-contract.md for surfaces
  * a deployment does not serve.
  *
  * The platform has no "not implemented" status — there is no 501 anywhere in
