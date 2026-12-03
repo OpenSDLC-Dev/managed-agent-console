@@ -18,12 +18,12 @@ import {
   computeTreeFingerprint,
   git,
   listChangedFiles,
-  parseEvidence,
   readGateMode,
   resolveBaseRef,
   resolveRepoRoot,
   sanitizeSessionId,
   verifyStatus,
+  writeBlockedEscalation,
 } from "../../scripts/verify-check.mjs";
 
 const HOSTS = new Set(["claude", "codex", "antigravity"]);
@@ -83,7 +83,13 @@ function writeSessionState(root, sessionRel, data) {
 }
 
 function hasNonVerifyDirtyWorktree(root) {
-  const output = git(root, ["status", "--porcelain", "-z"]);
+  const output = git(root, [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+  ]);
   const entries = output.split("\0");
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
@@ -126,44 +132,6 @@ function appendNeedsHumanDiagnostic(root, { host, sid, fp12, reasons }) {
       "",
     ].join("\n");
     appendFileSync(nhPath, block, "utf8");
-  } catch {
-    // Ignore write failures on read-only or symlinked .verify.
-  }
-}
-
-function ensureBlockedEvidence(root, fp12, reasons) {
-  try {
-    const evidencePath = assertSafeVerifyPath(root, ".verify/evidence.md");
-    const st = statNoThrow(evidencePath);
-    if (st && st.isFile()) {
-      const existing = parseEvidence(readFileSync(evidencePath, "utf8"));
-      if (
-        existing["TREE-FINGERPRINT"] === fp12 &&
-        existing["VERDICT"] === "BLOCKED"
-      ) {
-        return;
-      }
-    }
-    let scope = "non-runtime";
-    try {
-      const baseRef = resolveBaseRef(root);
-      scope = classifyScope(listChangedFiles(root, baseRef));
-    } catch {
-      scope = "non-runtime";
-    }
-    const content = [
-      `TREE-FINGERPRINT: ${fp12}`,
-      "VERDICT: BLOCKED",
-      "CHANGE: Escalated by stop-gate after 3 consecutive failed verification attempts",
-      `SCOPE: ${scope}`,
-      "TESTS: Blocked before PASS verification completed",
-      "TRIGGERED: Blocked (see .verify/NEEDS-HUMAN.md)",
-      "E2E: Blocked (see .verify/NEEDS-HUMAN.md)",
-      `NOT CHECKED: ${reasons}`,
-      `VERIFIED-BY: blocked (fp:${fp12})`,
-      "",
-    ].join("\n");
-    writeAtomicVerify(root, ".verify/evidence.md", content);
   } catch {
     // Ignore write failures on read-only or symlinked .verify.
   }
@@ -333,7 +301,22 @@ function main() {
     fp12: liveFp12,
     reasons: reasonSummary,
   });
-  ensureBlockedEvidence(root, liveFp12, reasonSummary);
+  let escalatedScope = "non-runtime";
+  try {
+    const baseRef = resolveBaseRef(root);
+    escalatedScope = classifyScope(listChangedFiles(root, baseRef));
+  } catch {
+    escalatedScope = "non-runtime";
+  }
+  try {
+    writeBlockedEscalation(root, {
+      fp12: liveFp12,
+      scope: escalatedScope,
+      reason: reasonSummary,
+    });
+  } catch {
+    // Ignore write failures on read-only or symlinked .verify.
+  }
   writeSessionState(root, sessionRel, {
     ...(session ?? {
       sessionId: String(rawSid),

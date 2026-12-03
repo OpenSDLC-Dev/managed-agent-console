@@ -301,6 +301,122 @@ test("a prior committed hook policy can migrate without erasing a local handler"
   pass(run(cwd, "check"));
 });
 
+test("pre-migration HEAD:harness/hooks policies upgrade cleanly on sync while custom hooks fail", (t) => {
+  const { cwd } = fixture(t);
+  const savedHooks = Object.fromEntries(
+    hosts.map((host) => [host, get(cwd, ".harness/hooks/" + host + ".json")]),
+  );
+  const preMigration = {
+    claude: {
+      hooks: {
+        SessionStart: [
+          {
+            matcher: "startup|clear|fork",
+            hooks: [
+              {
+                type: "command",
+                command:
+                  'git -c "alias.console-doctor=!node scripts/harness-doctor.mjs session-start claude" console-doctor',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    codex: {
+      hooks: {
+        SessionStart: [
+          {
+            matcher: "startup|clear|fork",
+            hooks: [
+              {
+                type: "command",
+                command:
+                  'git -c "alias.console-doctor=!node scripts/harness-doctor.mjs session-start codex" console-doctor',
+              },
+            ],
+          },
+        ],
+        PreToolUse: [
+          {
+            matcher: ".*",
+            hooks: [
+              {
+                type: "command",
+                command:
+                  'git -c "alias.console-readonly=!node harness/hooks/codex-readonly.mjs" console-readonly',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    antigravity: {
+      "harness-doctor": {
+        SessionStart: [
+          {
+            type: "command",
+            command:
+              'git -c "alias.console-doctor=!node scripts/harness-doctor.mjs session-start antigravity" console-doctor',
+          },
+        ],
+      },
+    },
+  };
+  // Commit a pre-migration HEAD that only has harness/hooks/<host>.json (no .harness/hooks/<host>.json).
+  for (const host of hosts) {
+    rmSync(join(cwd, ".harness/hooks/" + host + ".json"));
+    putJson(cwd, "harness/hooks/" + host + ".json", preMigration[host]);
+    const registry =
+      host === "claude"
+        ? { enabledPlugins: { typescript: true }, ...preMigration[host] }
+        : preMigration[host];
+    putJson(cwd, registries[host], registry);
+  }
+  pass(command(cwd, "git", ["add", "."]));
+  commitFixture(cwd);
+  // Now restore migrated .harness/hooks/<host>.json in the working tree before running sync.
+  for (const host of hosts) {
+    set(cwd, ".harness/hooks/" + host + ".json", savedHooks[host]);
+  }
+  // Custom unregistered hooks must still be rejected and preserved for every host.
+  for (const host of hosts) {
+    const key = registries[host];
+    const previous = get(cwd, key);
+    const custom = JSON.parse(previous);
+    if (host === "antigravity") {
+      custom["harness-doctor"].SessionStart.push({
+        type: "command",
+        command: "private-local-hook",
+      });
+    } else {
+      custom.hooks.SessionStart[0].hooks.push({
+        type: "command",
+        command: "private-local-hook",
+      });
+    }
+    putJson(cwd, key, custom);
+    const savedCustom = get(cwd, key);
+    fail(run(cwd, "sync"), /unregistered/);
+    assert.equal(get(cwd, key), savedCustom);
+    set(cwd, key, previous);
+  }
+  // Exact pre-migration registries fail check for drift and upgrade cleanly via sync.
+  fail(run(cwd, "check"), /differs from its source/);
+  pass(run(cwd, "sync"));
+  for (const host of hosts) {
+    const expectedPolicy = JSON.parse(savedHooks[host]);
+    const actualRegistry = JSON.parse(get(cwd, registries[host]));
+    if (host === "claude") {
+      assert.deepEqual(actualRegistry.enabledPlugins, { typescript: true });
+      assert.deepEqual(actualRegistry.hooks, expectedPolicy.hooks);
+    } else {
+      assert.deepEqual(actualRegistry, expectedPolicy);
+    }
+  }
+  pass(run(cwd, "check"));
+});
+
 test("array-like objects cannot register canonical hook groups or handlers", (t) => {
   const { cwd } = fixture(t);
   pass(run(cwd, "sync"));
@@ -1501,9 +1617,33 @@ test("enforces Antigravity grouped PreToolUse vs flat Stop and required gate hoo
     "run_command|write_file|edit_file",
   );
 
-  // Claude PreToolUse and Stop must be synchronous and registered
+  // Claude PreToolUse and Stop must be synchronous, cover PowerShell, and be registered
   const claudeSource = ".harness/hooks/claude.json";
   const goodClaude = get(cwd, claudeSource);
+  assert.equal(
+    JSON.parse(get(cwd, registries.claude)).hooks.PreToolUse[0].matcher,
+    "Bash|PowerShell|Write|Edit|MultiEdit",
+  );
+  const missingPowerShell = JSON.parse(goodClaude);
+  missingPowerShell.hooks.PreToolUse[0].matcher = "Bash|Write|Edit|MultiEdit";
+  putJson(cwd, claudeSource, missingPowerShell);
+  fail(
+    run(cwd, "check", "--host", "claude"),
+    /\.harness\/hooks\/claude\.json.*PreToolUse/,
+  );
+  set(cwd, claudeSource, goodClaude);
+  const claudeReg = JSON.parse(get(cwd, registries.claude));
+  claudeReg.hooks.PreToolUse[0].matcher = "Bash|Write|Edit|MultiEdit";
+  putJson(cwd, registries.claude, claudeReg);
+  fail(
+    run(cwd, "check", "--host", "claude"),
+    /\.claude\/settings\.json differs/,
+  );
+  pass(run(cwd, "sync"));
+  assert.equal(
+    JSON.parse(get(cwd, registries.claude)).hooks.PreToolUse[0].matcher,
+    "Bash|PowerShell|Write|Edit|MultiEdit",
+  );
   const missingStop = JSON.parse(goodClaude);
   delete missingStop.hooks.Stop;
   putJson(cwd, claudeSource, missingStop);
@@ -1611,6 +1751,51 @@ test("session-start initializes .verify/sessions/<safeSid>.json once without ove
   const codexRecord = JSON.parse(get(cwd, ".verify/sessions/codex-new.json"));
   assert.equal(codexRecord.host, "codex");
   assert.notEqual(codexRecord.baselineFp12, firstRecord.baselineFp12);
+
+  // Changing a tracked file's executable mode updates baselineFp12 via shared verify-check fingerprint
+  const modeFile = "mode-probe.sh";
+  set(cwd, modeFile, "#!/bin/sh\necho probe\n");
+  pass(command(cwd, "git", ["add", "--", modeFile]));
+  commitFixture(cwd);
+  pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "claude"],
+      { input: JSON.stringify({ session_id: "mode-644" }) },
+    ),
+  );
+  const fp644 = JSON.parse(
+    get(cwd, ".verify/sessions/mode-644.json"),
+  ).baselineFp12;
+  if (process.platform !== "win32") chmodSync(join(cwd, modeFile), 0o755);
+  else pass(command(cwd, "git", ["add", "--chmod=+x", "--", modeFile]));
+  pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "claude"],
+      { input: JSON.stringify({ session_id: "mode-755" }) },
+    ),
+  );
+  const fp755 = JSON.parse(
+    get(cwd, ".verify/sessions/mode-755.json"),
+  ).baselineFp12;
+  assert.notEqual(fp755, fp644);
+  if (process.platform !== "win32") chmodSync(join(cwd, modeFile), 0o644);
+  else pass(command(cwd, "git", ["add", "--chmod=-x", "--", modeFile]));
+  pass(
+    command(
+      cwd,
+      process.execPath,
+      [join(cwd, doctor), "session-start", "claude"],
+      { input: JSON.stringify({ session_id: "mode-644-again" }) },
+    ),
+  );
+  const fp644Again = JSON.parse(
+    get(cwd, ".verify/sessions/mode-644-again.json"),
+  ).baselineFp12;
+  assert.equal(fp644Again, fp644);
 
   // Malformed stdin is non-fatal
   const badIn = pass(

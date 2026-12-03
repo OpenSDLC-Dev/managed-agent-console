@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -15,13 +16,18 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  computeIndexFingerprint,
   computeTreeFingerprint,
   loadEffectiveChecks,
+  scanForSecrets,
   verifyStatus,
+  writeBlockedEscalation,
 } from "./verify-check.mjs";
 
 const repoRoot = fileURLToPath(new URL("../", import.meta.url));
 const emptyHooks = mkdtempSync(join(tmpdir(), "Console verify empty hooks "));
+const emptyExcludes = join(emptyHooks, "empty-excludes");
+writeFileSync(emptyExcludes, "");
 after(() => rmSync(emptyHooks, { recursive: true, force: true }));
 
 const HOSTS = ["claude", "codex", "antigravity"];
@@ -43,11 +49,21 @@ function runCmd(cwd, program, args, options = {}) {
     delete env[key];
   }
   const entry = Number(env.GIT_CONFIG_COUNT ?? 0);
-  env.GIT_CONFIG_COUNT = String(entry + 1);
+  env.GIT_CONFIG_COUNT = String(entry + 2);
   env["GIT_CONFIG_KEY_" + entry] = "core.hooksPath";
   env["GIT_CONFIG_VALUE_" + entry] = emptyHooks;
+  env["GIT_CONFIG_KEY_" + (entry + 1)] = "core.excludesFile";
+  env["GIT_CONFIG_VALUE_" + (entry + 1)] = emptyExcludes;
   const cmdArgs =
-    program === "git" ? ["-c", "core.hooksPath=" + emptyHooks, ...args] : args;
+    program === "git"
+      ? [
+          "-c",
+          "core.hooksPath=" + emptyHooks,
+          "-c",
+          "core.excludesFile=" + emptyExcludes,
+          ...args,
+        ]
+      : args;
   const result = spawnSync(program, cmdArgs, {
     cwd,
     ...options,
@@ -113,6 +129,7 @@ function createFixtureRepo(t, { includeBaselineChecks = true } = {}) {
   const cwd = join(tmp, "repo");
   mkdirSync(cwd);
   pass(runCmd(cwd, "git", ["init", "-q", "-b", "main"]));
+  pass(runCmd(cwd, "git", ["config", "core.excludesFile", emptyExcludes]));
   cpSync(join(repoRoot, ".gitattributes"), join(cwd, ".gitattributes"));
   setFile(cwd, ".gitignore", "/.verify/\n");
   setFile(cwd, "README.md", "# Fixture Repo\n");
@@ -697,6 +714,8 @@ test("pre-tool-gate enforces stamp protection and git commit rules across all 3 
     ".verify/msg.txt",
     `docs: from file\n\nVerified-by: ${status2.verifiedBy}\n`,
   );
+  // Stage verified working tree so plain git commit forms commit the exact verified fp2.
+  pass(runCmd(cwd, "git", ["add", "-A"]));
 
   for (const host of HOSTS) {
     const shellTool = host === "antigravity" ? "run_command" : "Bash";
@@ -866,13 +885,16 @@ test("stop-gate handles clean baseline, subagents, terminationReason, PASS/BLOCK
     "antigravity",
     runHook(cwd, STOP_HOOK, "antigravity", {
       conversationId: "cancel-1",
-      terminationReason: "USER_CANCEL",
+      terminationReason: "USER_CANCELED",
       cwd,
     }),
   );
 
-  // 3-round escalation across all 3 hosts when dirty & unverified.
+  // 3-round escalation across all 3 hosts when dirty & unverified (each host escalates a fresh unverified fp12).
+  let latestDirtyFp = dirtyFp;
   for (const host of HOSTS) {
+    setFile(cwd, "README.md", `# Dirty for ${host}\n`);
+    latestDirtyFp = computeTreeFingerprint(cwd);
     const sid = `escalate-${host}`;
     const payload =
       host === "antigravity"
@@ -895,7 +917,7 @@ test("stop-gate handles clean baseline, subagents, terminationReason, PASS/BLOCK
       /attempt 3\/3/,
     );
 
-    // 4th stop escalates to NEEDS-HUMAN.md, resets stopAttempts to 0, and allows stop!
+    // 4th stop escalates to NEEDS-HUMAN.md, mints BLOCKED stamp, resets stopAttempts to 0, and allows stop!
     assertStopAllow(host, runHook(cwd, STOP_HOOK, host, payload));
     const sessionState = JSON.parse(
       readText(cwd, `.verify/sessions/${sid}.json`),
@@ -903,7 +925,14 @@ test("stop-gate handles clean baseline, subagents, terminationReason, PASS/BLOCK
     assert.equal(sessionState.stopAttempts, 0);
     const needsHuman = readText(cwd, ".verify/NEEDS-HUMAN.md");
     assert.match(needsHuman, new RegExp(`Session: ${sid}`));
-    assert.match(needsHuman, new RegExp(`Tree fingerprint: ${dirtyFp}`));
+    assert.match(needsHuman, new RegExp(`Tree fingerprint: ${latestDirtyFp}`));
+    const escalatedStatus = verifyStatus(cwd);
+    assert.equal(escalatedStatus.ok, true);
+    assert.equal(escalatedStatus.verdict, "BLOCKED");
+    assert.equal(escalatedStatus.fp12, latestDirtyFp);
+
+    // 5th stop on the same escalated fp12 is immediately allowed without re-entering attempt 1/3!
+    assertStopAllow(host, runHook(cwd, STOP_HOOK, host, payload));
   }
 
   // Once stamped PASS, stop-gate allows stop and resets stopAttempts.
@@ -918,10 +947,10 @@ test("stop-gate handles clean baseline, subagents, terminationReason, PASS/BLOCK
     }),
   );
   writeValidEvidence(cwd, {
-    fp12: dirtyFp,
+    fp12: latestDirtyFp,
     scope: "non-runtime",
     triggered: ["- secrets-and-proof: pass — ok"],
-    e2e: `non-runtime doc update; proof in .verify/proof/${dirtyFp}/out.txt`,
+    e2e: `non-runtime doc update; proof in .verify/proof/${latestDirtyFp}/out.txt`,
     proofFile: "out.txt",
     proofContent: "ok\n",
   });
@@ -1322,4 +1351,531 @@ test("stop-gate allows Antigravity fullyIdle=false, allows clean revert after bl
   const evidence = readText(cwd, ".verify/evidence.md");
   assert.match(evidence, new RegExp(`^TREE-FINGERPRINT: ${escFp}$`, "m"));
   assert.match(evidence, /^VERDICT: BLOCKED$/m);
+});
+
+test("computeTreeFingerprint and computeIndexFingerprint are mode- and symlink-aware", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/mode-fp"]));
+
+  // Clean repo: working tree fingerprint and index fingerprint match.
+  assert.equal(computeIndexFingerprint(cwd), computeTreeFingerprint(cwd));
+
+  // Unstaged edit causes index fingerprint to diverge; git add brings them back into sync.
+  setFile(cwd, "README.md", "# Edited\n");
+  assert.notEqual(computeIndexFingerprint(cwd), computeTreeFingerprint(cwd));
+  pass(runCmd(cwd, "git", ["add", "README.md"]));
+  assert.equal(computeIndexFingerprint(cwd), computeTreeFingerprint(cwd));
+
+  if (process.platform !== "win32") {
+    // Executable mode change (100644 -> 100755) changes fp12 and matches index after git add.
+    setFile(cwd, "tool.sh", "#!/bin/sh\necho hi\n");
+    pass(runCmd(cwd, "git", ["add", "tool.sh"]));
+    const fpRegular = computeTreeFingerprint(cwd);
+    assert.equal(computeIndexFingerprint(cwd), fpRegular);
+
+    chmodSync(join(cwd, "tool.sh"), 0o755);
+    const fpExec = computeTreeFingerprint(cwd);
+    assert.notEqual(fpExec, fpRegular);
+    assert.notEqual(computeIndexFingerprint(cwd), fpExec);
+    pass(runCmd(cwd, "git", ["add", "tool.sh"]));
+    assert.equal(computeIndexFingerprint(cwd), fpExec);
+
+    // Regular file with content "README.md" vs symlink pointing to "README.md" produce distinct fp12s (100644 vs 120000).
+    setFile(cwd, "target-or-link", "README.md");
+    pass(runCmd(cwd, "git", ["add", "target-or-link"]));
+    const fpRegularText = computeTreeFingerprint(cwd);
+    assert.equal(computeIndexFingerprint(cwd), fpRegularText);
+
+    unlinkSync(join(cwd, "target-or-link"));
+    symlinkSync("README.md", join(cwd, "target-or-link"));
+    const fpSymlink = computeTreeFingerprint(cwd);
+    assert.notEqual(fpSymlink, fpRegularText);
+    pass(runCmd(cwd, "git", ["add", "target-or-link"]));
+    assert.equal(computeIndexFingerprint(cwd), fpSymlink);
+  }
+});
+
+test("scanForSecrets catches secrets staged in index even after removal from working tree", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/staged-secret"]));
+
+  const fakeGhToken = "ghp_" + "1234567890abcdefghij1234567890";
+  setFile(cwd, "README.md", `# Secret\ntoken=${fakeGhToken}\n`);
+  pass(runCmd(cwd, "git", ["add", "README.md"]));
+  // Remove secret only from working tree, leaving it staged in the index!
+  setFile(cwd, "README.md", "# Clean working tree\n");
+
+  const fp12 = computeTreeFingerprint(cwd);
+  const findings = scanForSecrets(cwd, "main", fp12);
+  assert.ok(
+    findings.some((f) => /git diff --cached.*GitHub classic token/.test(f)),
+    `expected staged secret finding, got: ${findings.join("; ")}`,
+  );
+
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "non-runtime",
+    triggered: ["- secrets-and-proof: pass — scanned"],
+    e2e: `non-runtime doc update; proof in .verify/proof/${fp12}/out.txt`,
+    proofFile: "out.txt",
+    proofContent: "ok\n",
+  });
+  fail(
+    runVerify(cwd, "stamp"),
+    /Secret scan failed \(git diff --cached: detected GitHub classic token\)/,
+  );
+});
+
+test("runtime E2E validation strips proof paths and requires keyword plus outcome phrase", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/e2e-prose"]));
+  setFile(cwd, "src/index.ts", "export const ok = 42;\n");
+  const fp12 = computeTreeFingerprint(cwd);
+  const triggered = [
+    "- probe-ratchet: pass — checked",
+    "- secrets-and-proof: pass — checked",
+  ];
+
+  // Spoofed via proof filename `e2e.log` alone -> rejected.
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "runtime",
+    triggered,
+    e2e: `Saved lint output to .verify/proof/${fp12}/e2e.log`,
+  });
+  fail(runVerify(cwd, "stamp"), /outside proof file paths/);
+
+  // Runtime keyword without outcome phrase -> rejected.
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "runtime",
+    triggered,
+    e2e: `Playwright .verify/proof/${fp12}/e2e.log`,
+  });
+  fail(runVerify(cwd, "stamp"), /observed verification outcome/);
+
+  // Outcome phrase without runtime E2E keyword -> rejected.
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "runtime",
+    triggered,
+    e2e: `Passed unit checks; proof in .verify/proof/${fp12}/e2e.log`,
+  });
+  fail(runVerify(cwd, "stamp"), /real-app or Playwright verification/);
+
+  // Runtime keyword + observed outcome outside proof path -> accepted.
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "runtime",
+    triggered,
+    e2e: `Exercised Mock Edge at http://127.0.0.1:3100 and observed 3 passed; proof in .verify/proof/${fp12}/e2e.log`,
+  });
+  pass(runVerify(cwd, "stamp"));
+});
+
+test("verifyStatus binds PASS stamp to default-base branch scope, locked gate files, and triggered checks", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/base-head-bypass"]));
+
+  // Commit a runtime API route on the branch.
+  setFile(
+    cwd,
+    "src/app/api/health/route.ts",
+    "export function GET() { return new Response('ok'); }\n",
+  );
+  pass(runCmd(cwd, "git", ["add", "."]));
+  gitCommit(cwd, "feat: add health route");
+
+  // Edit a non-runtime doc and attempt `stamp --base HEAD` with non-runtime evidence.
+  setFile(cwd, "README.md", "# Docs tweak\n");
+  const fp12 = computeTreeFingerprint(cwd);
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "non-runtime",
+    triggered: ["- secrets-and-proof: pass — ok"],
+    e2e: `non-runtime doc update; proof in .verify/proof/${fp12}/out.txt`,
+    proofFile: "out.txt",
+    proofContent: "ok\n",
+  });
+  pass(runVerify(cwd, "stamp", "--base", "HEAD"));
+
+  // verifyStatus MUST fail under default base (`main`) because branch has runtime scope and missing triggered checks!
+  const status = verifyStatus(cwd);
+  assert.equal(status.ok, false);
+  const reasonText = status.reasons.join(" ");
+  assert.match(reasonText, /non-runtime.*runtime paths under default base/);
+  assert.match(reasonText, /missing triggered check.*platform-boundary/);
+  assert.match(reasonText, /ui-fidelity/);
+  fail(runVerify(cwd, "status"), /default base/);
+
+  // Locked gate file committed on branch cannot be bypassed via `stamp --base HEAD` either.
+  setFile(cwd, ".harness/verify/gate.json", '{\n  "mode": "enforce"\n}\n ');
+  pass(runCmd(cwd, "git", ["add", ".harness/verify/gate.json"]));
+  gitCommit(cwd, "chore: gate tweak");
+
+  setFile(cwd, "README.md", "# Docs tweak 2\n");
+  const fpGate = computeTreeFingerprint(cwd);
+  writeValidEvidence(cwd, {
+    fp12: fpGate,
+    scope: "runtime",
+    triggered: [
+      "- platform-boundary: pass — ok",
+      "- ui-fidelity: pass — ok",
+      "- secrets-and-proof: pass — ok",
+    ],
+  });
+  pass(runVerify(cwd, "stamp", "--base", "HEAD"));
+  const gateStatus = verifyStatus(cwd);
+  assert.equal(gateStatus.ok, false);
+  assert.match(
+    gateStatus.reasons.join(" "),
+    /Locked gate file\(s\) changed under default base without gate-change authorization/,
+  );
+});
+
+test("pre-tool-gate handles PowerShell, apply_patch Move to:, --dry-run, standalone trailer, --trailer =, and formatted printf", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/pretool-fixes"]));
+  setFile(cwd, "README.md", "# Pre-tool fixes\n");
+  const fp12 = computeTreeFingerprint(cwd);
+
+  // Claude PowerShell tool: denies stamp writes and unverified commits.
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "PowerShell",
+        command: "Set-Content .verify/.verify-stamp.json '{}'",
+        cwd,
+      }),
+    ),
+    /\.verify-stamp\.json/,
+  );
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "PowerShell",
+        command: 'git commit -m "docs: unverified"',
+        cwd,
+      }),
+    ),
+    /not PASS/,
+  );
+
+  // Codex apply_patch `*** Move to:` targeting stamp is denied!
+  assertPreToolDeny(
+    "codex",
+    runHook(cwd, PRE_TOOL_HOOK, "codex", {
+      session_id: "sess-move-to",
+      cwd,
+      hook_event_name: "PreToolUse",
+      tool_name: "apply_patch",
+      tool_input: {
+        patch:
+          "*** Begin Patch\n*** Update File: README.md\n*** Move to: .verify/.verify-stamp.json\n*** End Patch",
+      },
+    }),
+    /\.verify-stamp\.json/,
+  );
+
+  // `git commit --dry-run` is allowed as a preview even without a PASS stamp; `-n` is still denied!
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: 'git commit --dry-run -m "preview"',
+        cwd,
+      }),
+    ),
+  );
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: 'git commit -n -m "not dry run"',
+        cwd,
+      }),
+    ),
+    /--no-verify/,
+  );
+
+  // Mint valid PASS stamp and stage changes.
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "non-runtime",
+    triggered: ["- secrets-and-proof: pass — ok"],
+    e2e: `non-runtime doc update; proof in .verify/proof/${fp12}/out.txt`,
+    proofFile: "out.txt",
+    proofContent: "ok\n",
+  });
+  pass(runVerify(cwd, "stamp"));
+  pass(runCmd(cwd, "git", ["add", "-A"]));
+  const { verifiedBy } = verifyStatus(cwd);
+
+  // Claude PowerShell allows valid verified commit.
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "PowerShell",
+        command: `git commit -m "docs: pwsh ok" -m "Verified-by: ${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+  );
+
+  // Indented RFC822 continuation line must NOT satisfy standalone Verified-by trailer!
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit -m "docs: spoof" -m "Notes: something\n  Verified-by: ${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+    /final trailer line/,
+  );
+
+  // `--trailer "Verified-by=..."` splits on `=` before `:` inside `fp:...` and is allowed!
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit -m "docs: eq trailer" --trailer "Verified-by=${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+  );
+
+  // Formatted `printf '%s\n' ... | git commit -F -` is parsed and allowed!
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `printf '%s\\n' "docs: printf commit" "" "Verified-by: ${verifiedBy}" | git commit -F -`,
+        cwd,
+      }),
+    ),
+  );
+});
+
+test("pre-tool-gate blocks same-command mutations, partial staging, -a with untracked files, and mismatched pathspecs", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/commit-tree-match"]));
+
+  // Create tracked file a.md and b.md in baseline commit for this branch.
+  setFile(cwd, "a.md", "a v1\n");
+  setFile(cwd, "b.md", "b v1\n");
+  pass(runCmd(cwd, "git", ["add", "a.md", "b.md"]));
+  gitCommit(cwd, "docs: add a and b");
+
+  // Stage a.md v2, then edit a.md to v3 and b.md to v2, plus add untracked c.md.
+  setFile(cwd, "a.md", "a v2\n");
+  pass(runCmd(cwd, "git", ["add", "a.md"]));
+  setFile(cwd, "a.md", "a v3\n");
+  setFile(cwd, "b.md", "b v2\n");
+  setFile(cwd, "c.md", "c untracked\n");
+
+  const fp12 = computeTreeFingerprint(cwd);
+  writeValidEvidence(cwd, {
+    fp12,
+    scope: "non-runtime",
+    triggered: ["- secrets-and-proof: pass — ok"],
+    e2e: `non-runtime doc update; proof in .verify/proof/${fp12}/out.txt`,
+    proofFile: "out.txt",
+    proofContent: "ok\n",
+  });
+  pass(runVerify(cwd, "stamp"));
+  const { verifiedBy } = verifyStatus(cwd);
+
+  // 1) Same-command file mutation before git commit is denied.
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `echo hack >> a.md && git add -A && git commit -m "docs: mutate" -m "Verified-by: ${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+    /Do not mutate files in the same shell call as git commit/,
+  );
+
+  // 2) `git add b.md && git commit` leaves stale a.md (v2) in index and omits untracked c.md -> denied!
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git add b.md && git commit -m "docs: partial" -m "Verified-by: ${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+    /differs from verified working tree/,
+  );
+
+  // 3) `git commit -a` omits untracked stamped file c.md -> denied!
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit -a -m "docs: commit -a" -m "Verified-by: ${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+    /differs from verified working tree/,
+  );
+
+  // 4) Explicit pathspec `git commit a.md` omits b.md and c.md -> denied!
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git commit a.md -m "docs: pathspec" -m "Verified-by: ${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+    /differs from verified working tree/,
+  );
+
+  // 5) Benign pre-commit commands + `git add -A && git commit` produces exact fp12 -> ALLOWED!
+  assertPreToolAllow(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `node scripts/verify-check.mjs status && git status && git add -A && git commit -m "docs: full" -m "Verified-by: ${verifiedBy}"`,
+        cwd,
+      }),
+    ),
+  );
+});
+
+test("stop-gate catches staged rename into .verify, backs up malformed evidence.md, and mints durable BLOCKED stamp", (t) => {
+  const { cwd } = createFixtureRepo(t);
+  pass(runCmd(cwd, "git", ["checkout", "-qb", "feat/stop-fixes"]));
+
+  // Staged rename of tracked file into .verify/ must still count as dirty worktree (--no-renames).
+  mkdirSync(join(cwd, ".verify"), { recursive: true });
+  pass(runCmd(cwd, "git", ["mv", "README.md", ".verify/moved-readme.md"]));
+  assertStopBlock(
+    "claude",
+    runHook(cwd, STOP_HOOK, "claude", { session_id: "rename-sess", cwd }),
+    /attempt 1\/3/,
+  );
+
+  // Reset rename and test malformed evidence.md backup + durable BLOCKED stamp on 4th stop.
+  pass(runCmd(cwd, "git", ["reset", "--hard", "HEAD"]));
+  setFile(cwd, "README.md", "# Escalation malformed evidence\n");
+  const escFp = computeTreeFingerprint(cwd);
+  const malformedRaw = "VERDICT: PASS\nVERDICT: FAIL\n";
+  setFile(cwd, ".verify/evidence.md", malformedRaw);
+
+  const sid = "malformed-esc";
+  for (let i = 1; i <= 3; i++) {
+    assertStopBlock(
+      "codex",
+      runHook(cwd, STOP_HOOK, "codex", { session_id: sid, cwd }),
+      new RegExp(`attempt ${i}/3`),
+    );
+  }
+  assertStopAllow(
+    "codex",
+    runHook(cwd, STOP_HOOK, "codex", { session_id: sid, cwd }),
+  );
+
+  // Malformed evidence.md was backed up, valid BLOCKED evidence + stamp minted!
+  assert.equal(readText(cwd, ".verify/evidence.malformed.md"), malformedRaw);
+  const status = verifyStatus(cwd);
+  assert.equal(status.ok, true);
+  assert.equal(status.verdict, "BLOCKED");
+  assert.equal(status.fp12, escFp);
+
+  // Repeated stop on the same fp12 is immediately allowed (no loop back to 1/3).
+  assertStopAllow(
+    "codex",
+    runHook(cwd, STOP_HOOK, "codex", { session_id: sid, cwd }),
+  );
+
+  // BLOCKED stamp NEVER allows git commit!
+  assertPreToolDeny(
+    "claude",
+    runHook(
+      cwd,
+      PRE_TOOL_HOOK,
+      "claude",
+      makeToolPayload("claude", {
+        toolName: "Bash",
+        command: `git add -A && git commit -m "docs: blocked commit" -m "Verified-by: ${status.verifiedBy}"`,
+        cwd,
+      }),
+    ),
+    /not PASS/,
+  );
+
+  // Editing a file changes fp12 -> BLOCKED stamp automatically invalidates -> stop-gate blocks again!
+  setFile(cwd, "README.md", "# Changed after escalation\n");
+  assertStopBlock(
+    "codex",
+    runHook(cwd, STOP_HOOK, "codex", { session_id: sid, cwd }),
+    /attempt 1\/3/,
+  );
+
+  // Direct writeBlockedEscalation export works standalone too.
+  const newFp = computeTreeFingerprint(cwd);
+  const blockedStamp = writeBlockedEscalation(cwd, {
+    fp12: newFp,
+    scope: "non-runtime",
+    reason: "External service unavailable",
+  });
+  assert.equal(blockedStamp.verdict, "BLOCKED");
+  assert.equal(verifyStatus(cwd).ok, true);
+  assert.equal(verifyStatus(cwd).verdict, "BLOCKED");
 });

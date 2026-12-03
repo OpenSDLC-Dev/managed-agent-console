@@ -83,16 +83,25 @@ const EVIDENCE_HEADER_RE = new RegExp(
 
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
 
-export function git(cwd, args) {
+export function git(cwd, args, options = {}) {
   const env = { ...process.env };
   for (const key of GIT_ENV_STRIP) delete env[key];
-  return execFileSync("git", args, {
+  if (options.env) {
+    Object.assign(env, options.env);
+  }
+  const execOpts = {
     cwd,
     env,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+    maxBuffer: options.maxBuffer ?? 64 * 1024 * 1024,
+    stdio: [options.input !== undefined ? "pipe" : "ignore", "pipe", "pipe"],
+  };
+  if (options.encoding !== null) {
+    execOpts.encoding = options.encoding ?? "utf8";
+  }
+  if (options.input !== undefined) {
+    execOpts.input = options.input;
+  }
+  return execFileSync("git", args, execOpts);
 }
 
 export function resolveRepoRoot(cwd = process.cwd()) {
@@ -172,6 +181,23 @@ export function assertSafeVerifyPath(root, relPath) {
   return current;
 }
 
+function readIndexModes(root) {
+  const modes = new Map();
+  const raw = git(root, ["ls-files", "--stage", "-z"]);
+  for (const row of raw.split("\0")) {
+    if (!row) continue;
+    const tab = row.indexOf("\t");
+    if (tab === -1) continue;
+    const [mode, , stage] = row.slice(0, tab).split(" ");
+    const rel = row.slice(tab + 1).replaceAll("\\", "/");
+    if (isVerifyPath(rel)) continue;
+    if (stage === "0" || !modes.has(rel)) {
+      modes.set(rel, mode);
+    }
+  }
+  return modes;
+}
+
 export function computeTreeFingerprint(root) {
   const raw = git(root, [
     "ls-files",
@@ -187,17 +213,94 @@ export function computeTreeFingerprint(root) {
     if (isVerifyPath(normalized)) continue;
     seen.add(normalized);
   }
+  const indexModes = process.platform === "win32" ? readIndexModes(root) : null;
   const paths = [...seen].sort(lexCompare);
   const overall = createHash("sha256");
   for (const posixPath of paths) {
     const fullPath = toFsPath(root, posixPath);
     const st = statNoThrow(fullPath);
     if (!st || (!st.isFile() && !st.isSymbolicLink())) continue;
-    const bytes = st.isSymbolicLink()
-      ? Buffer.from(readlinkSync(fullPath), "utf8")
-      : readFileSync(fullPath);
+    let mode;
+    let bytes;
+    if (st.isSymbolicLink()) {
+      mode = "120000";
+      bytes = Buffer.from(readlinkSync(fullPath), "utf8");
+    } else {
+      const isExec =
+        process.platform === "win32"
+          ? indexModes.get(posixPath) === "100755"
+          : Boolean(st.mode & 0o111);
+      mode = isExec ? "100755" : "100644";
+      bytes = readFileSync(fullPath);
+    }
     const fileDigest = sha256Hex(bytes);
-    overall.update(posixPath + "\0" + fileDigest + "\n");
+    overall.update(mode + "\0" + posixPath + "\0" + fileDigest + "\n");
+  }
+  return overall.digest("hex").slice(0, 12);
+}
+
+export function computeIndexFingerprint(root, indexFile, extraEnv) {
+  const env = { ...(extraEnv ?? {}) };
+  if (indexFile) {
+    env.GIT_INDEX_FILE = indexFile;
+  }
+  const raw = git(root, ["ls-files", "--stage", "-z"], { env });
+  const entries = [];
+  for (const row of raw.split("\0")) {
+    if (!row) continue;
+    const tab = row.indexOf("\t");
+    if (tab === -1) continue;
+    const [mode, oid, stage] = row.slice(0, tab).split(" ");
+    const rel = row.slice(tab + 1).replaceAll("\\", "/");
+    if (isVerifyPath(rel)) continue;
+    if (stage !== "0") {
+      throw new Error(`Unresolved merge conflict in Git index: ${rel}`);
+    }
+    if (mode !== "100644" && mode !== "100755" && mode !== "120000") continue;
+    entries.push({ mode, oid, rel });
+  }
+  entries.sort((a, b) => lexCompare(a.rel, b.rel));
+
+  const overall = createHash("sha256");
+  if (entries.length === 0) {
+    return overall.digest("hex").slice(0, 12);
+  }
+
+  const uniqueOids = [...new Set(entries.map((e) => e.oid))];
+  const batchBuf = git(root, ["cat-file", "--batch"], {
+    env,
+    encoding: null,
+    input: uniqueOids.join("\n") + "\n",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  const blobDigests = new Map();
+  let offset = 0;
+  for (const oid of uniqueOids) {
+    const nl = batchBuf.indexOf(0x0a, offset);
+    if (nl === -1) {
+      throw new Error("Unexpected EOF reading Git blobs via cat-file --batch.");
+    }
+    const header = batchBuf.subarray(offset, nl).toString("utf8");
+    offset = nl + 1;
+    const parts = header.split(" ");
+    if (parts.length < 3 || parts[1] === "missing") {
+      throw new Error(`Missing Git object in index: ${oid}`);
+    }
+    const size = Number(parts[2]);
+    if (
+      !Number.isInteger(size) ||
+      size < 0 ||
+      offset + size > batchBuf.length
+    ) {
+      throw new Error(`Invalid Git blob size in cat-file --batch: ${header}`);
+    }
+    const content = batchBuf.subarray(offset, offset + size);
+    offset += size + 1;
+    blobDigests.set(oid, sha256Hex(content));
+  }
+
+  for (const { mode, oid, rel } of entries) {
+    overall.update(mode + "\0" + rel + "\0" + blobDigests.get(oid) + "\n");
   }
   return overall.digest("hex").slice(0, 12);
 }
@@ -546,13 +649,26 @@ function validateE2eSection(
 
   const effectiveScope = actualScope === "runtime" ? "runtime" : declaredScope;
   if (effectiveScope === "runtime") {
-    if (
-      !/\b(?:playwright|e2e|real[- ]app|mock[- ]edge|127\.0\.0\.1|localhost|browser)\b|http:\/\//i.test(
-        e2eText,
-      )
-    ) {
+    const proseWithoutProofPaths = e2eText.replace(
+      /\.verify[/\\]proof[/\\][0-9a-f]{12}[/\\][^\s,;)\]`"'<>]+/gi,
+      " ",
+    );
+    const hasRuntimeKeyword =
+      /\b(?:playwright|browser|127\.0\.0\.1(?::3100)?|localhost|mock[- ]edge|real[- ]app|http|spec\.ts)\b|https?:\/\//i.test(
+        proseWithoutProofPaths,
+      );
+    const hasOutcomeObservation =
+      /\b(?:pass(?:ed)?|verif(?:ied|y)|observ(?:ed|e)|ran|exercis(?:ed|e)|status\s+\d{3}|\d+\s+passed)\b/i.test(
+        proseWithoutProofPaths,
+      );
+    if (!hasRuntimeKeyword) {
       reasons.push(
-        "E2E for runtime changes must describe real-app or Playwright verification.",
+        "E2E for runtime changes must describe real-app or Playwright verification outside proof file paths.",
+      );
+    }
+    if (!hasOutcomeObservation) {
+      reasons.push(
+        "E2E for runtime changes must record an observed verification outcome (e.g. ran, passed, verified, observed, status 200) outside proof file paths.",
       );
     }
   } else if (!/\bnon-runtime\b/i.test(e2eText)) {
@@ -671,21 +787,46 @@ export function scanForSecrets(root, baseRef, fp12) {
   const findings = [];
   const diffBase = resolveDiffBase(root, baseRef);
   const hasHead = hasCommit(root, "HEAD");
-  const diffArgs = diffBase
-    ? ["diff", "--no-renames", diffBase]
-    : ["diff", "--no-renames", "--cached"];
-  let diffText = "";
-  try {
-    diffText = git(root, diffArgs);
-  } catch {
-    if (diffBase || hasHead) {
-      findings.push("git diff failed during secret scan");
+  const diffSpecs = diffBase
+    ? [
+        {
+          label: "git diff",
+          args: ["diff", "--no-renames", "--unified=0", diffBase],
+          required: true,
+        },
+        {
+          label: "git diff --cached",
+          args: ["diff", "--cached", "--no-renames", "--unified=0", diffBase],
+          required: true,
+        },
+      ]
+    : [
+        {
+          label: "git diff --cached",
+          args: ["diff", "--cached", "--no-renames", "--unified=0"],
+          required: hasHead,
+        },
+        {
+          label: "git diff",
+          args: ["diff", "--no-renames", "--unified=0"],
+          required: false,
+        },
+      ];
+
+  for (const { label, args, required } of diffSpecs) {
+    let diffText = "";
+    try {
+      diffText = git(root, args);
+    } catch {
+      if (required) {
+        findings.push(`${label} failed during secret scan`);
+      }
+      diffText = "";
     }
-    diffText = "";
-  }
-  if (diffText) {
-    const addedLines = extractAddedDiffLines(diffText);
-    scanTextForSecrets(addedLines, "git diff", findings);
+    if (diffText) {
+      const addedLines = extractAddedDiffLines(diffText);
+      scanTextForSecrets(addedLines, label, findings);
+    }
   }
 
   const untrackedRaw = git(root, [
@@ -731,6 +872,7 @@ function computeStampDigest(payload) {
       scope: payload.scope,
       verifiedBy: payload.verifiedBy,
       gateChange: payload.gateChange,
+      triggeredIds: payload.triggeredIds,
       evidenceSha256: payload.evidenceSha256,
       proofHashes: payload.proofHashes,
     }),
@@ -847,6 +989,8 @@ export function verifyStatus(root) {
     (stamp.scope !== "runtime" && stamp.scope !== "non-runtime") ||
     typeof stamp.verifiedBy !== "string" ||
     typeof stamp.gateChange !== "boolean" ||
+    !Array.isArray(stamp.triggeredIds) ||
+    !stamp.triggeredIds.every((id) => typeof id === "string") ||
     typeof stamp.evidenceSha256 !== "string" ||
     !isPlainObject(stamp.proofHashes) ||
     typeof stamp.digest !== "string"
@@ -858,6 +1002,7 @@ export function verifyStatus(root) {
       scope: stamp.scope ?? null,
       verifiedBy: stamp.verifiedBy ?? null,
       gateChange: Boolean(stamp.gateChange),
+      triggeredIds: Array.isArray(stamp.triggeredIds) ? stamp.triggeredIds : [],
       reasons: [".verify/.verify-stamp.json is missing required fields."],
     };
   }
@@ -877,6 +1022,49 @@ export function verifyStatus(root) {
     reasons.push(
       `Stamp verifiedBy "${stamp.verifiedBy}" does not match live fingerprint ${fp12}.`,
     );
+  }
+
+  if (stamp.verdict === "PASS") {
+    try {
+      const defaultBase = resolveBaseRef(root);
+      const liveChangedFiles = listChangedFiles(root, defaultBase);
+      const liveScope = classifyScope(liveChangedFiles);
+      const liveLockedChanged = findLockedGateFiles(liveChangedFiles);
+      const effectiveAllowGateChange =
+        stamp.gateChange && liveLockedChanged.length > 0;
+      const liveChecks = loadEffectiveChecks(
+        root,
+        defaultBase,
+        effectiveAllowGateChange,
+      );
+      const liveTriggeredIds = [
+        ...new Set(
+          computeTriggeredChecks(liveChecks, liveChangedFiles).map((c) => c.id),
+        ),
+      ].sort(lexCompare);
+
+      if (liveScope === "runtime" && stamp.scope !== "runtime") {
+        reasons.push(
+          "Stamp scope is non-runtime but branch changes include runtime paths under default base.",
+        );
+      }
+      if (liveLockedChanged.length > 0 && !stamp.gateChange) {
+        reasons.push(
+          `Locked gate file(s) changed under default base without gate-change authorization: ${liveLockedChanged.join(", ")}.`,
+        );
+      }
+      const stampedTriggeredSet = new Set(stamp.triggeredIds);
+      const missingTriggered = liveTriggeredIds.filter(
+        (id) => !stampedTriggeredSet.has(id),
+      );
+      if (missingTriggered.length > 0) {
+        reasons.push(
+          `Stamp is missing triggered check(s) required under default base: ${missingTriggered.join(", ")}.`,
+        );
+      }
+    } catch (error) {
+      reasons.push(error.message);
+    }
   }
 
   try {
@@ -974,6 +1162,7 @@ export function verifyStatus(root) {
     scope: stamp.scope,
     verifiedBy: stamp.verifiedBy,
     gateChange: stamp.gateChange,
+    triggeredIds: stamp.triggeredIds,
     reasons,
   };
 }
@@ -1109,6 +1298,9 @@ export function runStamp(root, { allowGateChange = false, base } = {}) {
     }
   }
 
+  const triggeredIds = [...new Set(triggered.map((c) => c.id))].sort(
+    lexCompare,
+  );
   const stampCore = {
     version: 1,
     fp12,
@@ -1116,6 +1308,7 @@ export function runStamp(root, { allowGateChange = false, base } = {}) {
     scope: declaredScope,
     verifiedBy,
     gateChange,
+    triggeredIds,
     evidenceSha256,
     proofHashes,
   };
@@ -1125,6 +1318,124 @@ export function runStamp(root, { allowGateChange = false, base } = {}) {
     digest: computeStampDigest(stampCore),
   };
 
+  writeAtomicVerify(
+    root,
+    ".verify/.verify-stamp.json",
+    JSON.stringify(stamp, null, 2) + "\n",
+  );
+  return stamp;
+}
+
+export function writeBlockedEscalation(
+  root,
+  { fp12, scope, reason = "Verification did not reach PASS" } = {},
+) {
+  const effectiveFp12 = fp12 || computeTreeFingerprint(root);
+  let effectiveScope =
+    scope === "runtime" || scope === "non-runtime" ? scope : null;
+  if (!effectiveScope) {
+    try {
+      const baseRef = resolveBaseRef(root);
+      effectiveScope = classifyScope(listChangedFiles(root, baseRef));
+    } catch {
+      effectiveScope = "non-runtime";
+    }
+  }
+
+  const nhPath = assertSafeVerifyPath(root, ".verify/NEEDS-HUMAN.md");
+  const nhStat = statNoThrow(nhPath);
+  const hasNeedsHuman =
+    Boolean(nhStat && nhStat.isFile()) &&
+    readFileSync(nhPath, "utf8").trim().length > 0;
+  if (!hasNeedsHuman) {
+    const defaultNeedsHuman = [
+      `## Verification Blocked (${new Date().toISOString()})`,
+      `- Tree fingerprint: ${effectiveFp12}`,
+      `- Reason: ${reason}`,
+      "- Action needed: Resolve verification failures or run `node scripts/verify-check.mjs stamp` before committing.",
+      "",
+    ].join("\n");
+    writeAtomicVerify(root, ".verify/NEEDS-HUMAN.md", defaultNeedsHuman);
+  }
+
+  const evidencePath = assertSafeVerifyPath(root, ".verify/evidence.md");
+  const evStat = statNoThrow(evidencePath);
+  const existingRaw =
+    evStat && evStat.isFile() ? readFileSync(evidencePath, "utf8") : null;
+
+  let preserveExisting = false;
+  let finalScope = effectiveScope;
+  let finalVerifiedBy = `blocked (fp:${effectiveFp12})`;
+
+  if (existingRaw !== null) {
+    let parsed = null;
+    let parseFailed = false;
+    try {
+      parsed = parseEvidence(existingRaw);
+    } catch {
+      parseFailed = true;
+    }
+
+    if (
+      existingRaw.trim().length > 0 &&
+      (parseFailed || !parsed || Object.keys(parsed).length === 0)
+    ) {
+      writeAtomicVerify(root, ".verify/evidence.malformed.md", existingRaw);
+    } else if (
+      !parseFailed &&
+      parsed &&
+      parsed["TREE-FINGERPRINT"] === effectiveFp12 &&
+      parsed["VERDICT"] === "BLOCKED"
+    ) {
+      const parsedScope = parsed["SCOPE"];
+      const candidateVerifiedBy = (parsed["VERIFIED-BY"] ?? "")
+        .replace(/^Verified-by:\s*/i, "")
+        .trim();
+      if (
+        (parsedScope === "runtime" || parsedScope === "non-runtime") &&
+        candidateVerifiedBy.endsWith(`(fp:${effectiveFp12})`)
+      ) {
+        preserveExisting = true;
+        finalScope = parsedScope;
+        finalVerifiedBy = candidateVerifiedBy;
+      }
+    }
+  }
+
+  if (!preserveExisting) {
+    const content = [
+      `TREE-FINGERPRINT: ${effectiveFp12}`,
+      "VERDICT: BLOCKED",
+      "CHANGE: Escalated by stop-gate after 3 consecutive failed verification attempts",
+      `SCOPE: ${finalScope}`,
+      "TESTS: Blocked before PASS verification completed",
+      "TRIGGERED: Blocked (see .verify/NEEDS-HUMAN.md)",
+      "E2E: Blocked (see .verify/NEEDS-HUMAN.md)",
+      `NOT CHECKED: ${reason}`,
+      `VERIFIED-BY: ${finalVerifiedBy}`,
+      "",
+    ].join("\n");
+    writeAtomicVerify(root, ".verify/evidence.md", content);
+  }
+
+  const evidenceSha256 = sha256Hex(readFileSync(evidencePath));
+  const proofHashes = collectProofHashes(root, effectiveFp12);
+  const stampCore = {
+    version: 1,
+    fp12: effectiveFp12,
+    verdict: "BLOCKED",
+    scope: finalScope,
+    verifiedBy: finalVerifiedBy,
+    gateChange: false,
+    triggeredIds: [],
+    evidenceSha256,
+    proofHashes,
+  };
+  const stamp = {
+    ...stampCore,
+    createdAt: new Date().toISOString(),
+    digest: computeStampDigest(stampCore),
+  };
   writeAtomicVerify(
     root,
     ".verify/.verify-stamp.json",

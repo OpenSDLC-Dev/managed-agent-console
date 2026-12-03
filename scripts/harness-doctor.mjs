@@ -1,13 +1,12 @@
 // Runs before package installation. Only Git and the repository's Node runtime are required.
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   chmodSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
-  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -1056,7 +1055,7 @@ function registry(root, host) {
     checkRequiredClaudeHandler(
       native.hooks.PreToolUse,
       "PreToolUse",
-      "Bash|Write|Edit|MultiEdit",
+      "Bash|PowerShell|Write|Edit|MultiEdit",
       preToolCommand,
       source,
       "the pre-tool verification gate",
@@ -1141,16 +1140,16 @@ function registry(root, host) {
     );
   }
   const managed = host === "claude" ? { hooks: actual.hooks } : actual;
-  if (host === "codex")
-    for (const field of Object.keys(actual))
-      requireThat(
-        Object.hasOwn(native, field),
-        key +
-          " contains an unregistered top-level key " +
-          JSON.stringify(field) +
-          ". Review it before syncing.",
-      );
   try {
+    if (host === "codex")
+      for (const field of Object.keys(actual))
+        requireThat(
+          Object.hasOwn(native, field),
+          key +
+            " contains an unregistered top-level key " +
+            JSON.stringify(field) +
+            ". Review it before syncing.",
+        );
     if (host === "antigravity") {
       for (const [name, events] of Object.entries(actual)) {
         requireThat(
@@ -1177,7 +1176,11 @@ function registry(root, host) {
 
 function matchesCommittedPolicy(root, source, managed) {
   try {
-    const tree = git(root, ["ls-tree", "HEAD", "--", source]);
+    let tree = git(root, ["ls-tree", "HEAD", "--", source]);
+    // Pre-migration worktrees still commit canonical hook policies under harness/hooks/.
+    if (!tree && source.startsWith(".harness/hooks/")) {
+      tree = git(root, ["ls-tree", "HEAD", "--", source.slice(1)]);
+    }
     const blob = /^100(?:644|755) blob ([a-f0-9]+)\t/.exec(tree)?.[1];
     return (
       !!blob &&
@@ -1379,42 +1382,7 @@ function rulePath(root, input) {
   );
   return key;
 }
-function computeTreeFingerprint(root) {
-  const raw = git(root, [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-  ]);
-  const unique = new Set();
-  for (const entry of raw.split("\0")) {
-    if (!entry) continue;
-    const posixPath = entry.split("\\").join("/");
-    if (posixPath === ".verify" || posixPath.startsWith(".verify/")) continue;
-    unique.add(posixPath);
-  }
-  const sorted = [...unique].sort();
-  const overall = createHash("sha256");
-  for (const posixPath of sorted) {
-    const full = join(root, ...posixPath.split("/"));
-    const info = stat(full);
-    if (!info) continue;
-    let content;
-    if (info.isSymbolicLink()) {
-      content = readlinkSync(full);
-    } else if (info.isFile()) {
-      content = readFileSync(full);
-    } else {
-      continue;
-    }
-    const digest = createHash("sha256").update(content).digest("hex");
-    overall.update(posixPath + "\0" + digest + "\n");
-  }
-  return overall.digest("hex").slice(0, 12);
-}
-
-function initSessionBaseline(root, host) {
+async function initSessionBaseline(root, host) {
   if (process.stdin.isTTY) return;
   let raw = "";
   try {
@@ -1464,6 +1432,7 @@ function initSessionBaseline(root, host) {
       !postDirStat.isDirectory()
     )
       return;
+    const { computeTreeFingerprint } = await import("./verify-check.mjs");
     const record = {
       sessionId: sid,
       host,
@@ -1512,7 +1481,7 @@ try {
     let selected = hosts;
     if (command === "session-start" && args.length === 1) {
       selected = [parseHost(args[0])];
-      initSessionBaseline(root, args[0]);
+      await initSessionBaseline(root, args[0]);
     } else if (command === "check" && args.length === 2 && args[0] === "--host")
       selected = [parseHost(args[1])];
     else

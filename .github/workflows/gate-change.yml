@@ -1,28 +1,28 @@
 name: gate-change
 
 on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
   pull_request:
     types: [opened, edited, reopened, synchronize, labeled, unlabeled]
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   gate-change:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - name: Require gate-change label for locked verification gate edits
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: |
           node --input-type=module <<'EOF'
@@ -52,20 +52,40 @@ jobs:
             return posix.matchesGlob(normalized, pattern);
           }
 
-          const baseSha = process.env.BASE_SHA;
-          const headSha = process.env.HEAD_SHA;
-          if (!baseSha || !headSha) {
-            console.error("FAIL: BASE_SHA and HEAD_SHA must be set.");
+          const repo = process.env.REPO;
+          const prNumber = process.env.PR_NUMBER;
+          if (!repo || !prNumber || !/^\d+$/.test(prNumber)) {
+            console.error("FAIL: REPO and numeric PR_NUMBER must be set.");
             process.exit(1);
           }
 
           const labels = JSON.parse(process.env.PR_LABELS || "[]");
-          const diff = execFileSync(
-            "git",
-            ["diff", "-z", "--no-renames", "--name-only", `${baseSha}...${headSha}`],
+          const raw = execFileSync(
+            "gh",
+            [
+              "api",
+              "--paginate",
+              "--slurp",
+              `repos/${repo}/pulls/${prNumber}/files?per_page=100`,
+            ],
             { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
           );
-          const changed = diff.split("\0").filter(Boolean);
+          const pages = JSON.parse(raw);
+          const files = Array.isArray(pages) ? pages.flat() : [];
+          const changedSet = new Set();
+          for (const entry of files) {
+            if (entry && typeof entry.filename === "string" && entry.filename) {
+              changedSet.add(entry.filename);
+            }
+            if (
+              entry &&
+              typeof entry.previous_filename === "string" &&
+              entry.previous_filename
+            ) {
+              changedSet.add(entry.previous_filename);
+            }
+          }
+          const changed = [...changedSet];
           const lockedChanged = changed.filter((file) =>
             lockedGatePaths.some((pattern) => matchGlob(file, pattern)),
           );

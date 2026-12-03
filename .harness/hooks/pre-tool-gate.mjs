@@ -1,9 +1,20 @@
 // Cross-host PreToolUse verification gate. Node 24 built-ins + git CLI only.
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   appendGateLog,
+  computeIndexFingerprint,
   git,
   readGateMode,
   resolveRepoRoot,
@@ -76,6 +87,37 @@ const STAMP_WRITE_COMMANDS = new Set([
   "ruby",
   "awk",
   "patch",
+  "set-content",
+  "out-file",
+  "add-content",
+  "new-item",
+  "copy-item",
+  "move-item",
+  "remove-item",
+]);
+
+const BENIGN_PRE_COMMIT_COMMANDS = new Set([
+  "cd",
+  "pwd",
+  "echo",
+  "printf",
+  "cat",
+  "true",
+]);
+
+const GIT_COMMIT_VALUE_LONG_FLAGS = new Set([
+  "--message",
+  "--file",
+  "--trailer",
+  "--reuse-message",
+  "--reedit-message",
+  "--fixup",
+  "--squash",
+  "--template",
+  "--author",
+  "--date",
+  "--cleanup",
+  "--pathspec-from-file",
 ]);
 
 function respondAllow(host) {
@@ -177,7 +219,7 @@ function collectToolFilePaths(toolName, args) {
           : "";
     if (patchText) {
       for (const m of patchText.matchAll(
-        /^\*{3}\s+(?:Add|Update|Delete|Move to)\s+File:\s*(.+)$/gm,
+        /^\*{3}\s+(?:(?:Add|Update|Delete)\s+File|Move to(?:\s+File)?):\s*(.+)$/gm,
       )) {
         paths.push(m[1].trim());
       }
@@ -641,8 +683,15 @@ function isGitBinary(token) {
 }
 
 function isShellBinary(token) {
-  const base = binaryName(token);
-  return base === "sh" || base === "bash" || base === "zsh" || base === "dash";
+  const base = binaryName(token).replace(/\.exe$/, "");
+  return (
+    base === "sh" ||
+    base === "bash" ||
+    base === "zsh" ||
+    base === "dash" ||
+    base === "pwsh" ||
+    base === "powershell"
+  );
 }
 
 function isStampWriteBinary(token) {
@@ -693,32 +742,126 @@ function stripCommandPrefixes(tokens) {
   return idx;
 }
 
-function isVerifyCheckNodeInvocation(tokens, cmdIdx) {
+function getVerifyCheckNodeSubcommand(tokens, cmdIdx) {
   const base = binaryName(tokens[cmdIdx]).replace(/\.exe$/, "");
-  if (base !== "node" && base !== "nodejs") return false;
+  if (base !== "node" && base !== "nodejs") return null;
   let idx = cmdIdx + 1;
   while (idx < tokens.length && tokens[idx].startsWith("-")) {
     const opt = tokens[idx];
     if (opt === "-e" || opt === "--eval" || opt === "-p" || opt === "--print") {
-      return false;
+      return null;
     }
     idx++;
   }
-  if (idx >= tokens.length) return false;
+  if (idx >= tokens.length) return null;
   const scriptNorm = tokens[idx].replaceAll("\\", "/");
-  return (
-    scriptNorm === "scripts/verify-check.mjs" ||
-    scriptNorm.endsWith("/scripts/verify-check.mjs")
-  );
+  if (
+    scriptNorm !== "scripts/verify-check.mjs" &&
+    !scriptNorm.endsWith("/scripts/verify-check.mjs")
+  ) {
+    return null;
+  }
+  return tokens[idx + 1] ?? "";
 }
 
-function inspectSegments(segments, initialCwd, root, depth = 0) {
+function isVerifyCheckNodeInvocation(tokens, cmdIdx) {
+  return getVerifyCheckNodeSubcommand(tokens, cmdIdx) !== null;
+}
+
+function hasMutatingRedirect(seg) {
+  for (const redir of seg.redirects ?? []) {
+    const target = (redir.target ?? "").trim();
+    if (!target) continue;
+    const lower = target.toLowerCase();
+    if (lower !== "/dev/null" && lower !== "nul") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function decodePrintfEscapes(str) {
+  let out = "";
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] === "\\" && i + 1 < str.length) {
+      const next = str[++i];
+      if (next === "n") out += "\n";
+      else if (next === "r") out += "\r";
+      else if (next === "t") out += "\t";
+      else if (next === "\\") out += "\\";
+      else if (next === '"') out += '"';
+      else if (next === "'") out += "'";
+      else out += "\\" + next;
+    } else {
+      out += str[i];
+    }
+  }
+  return out;
+}
+
+function formatPrintf(format, args) {
+  if (typeof format !== "string") return "";
+  let argIdx = 0;
+  let out = "";
+  const maxPasses = Math.max(1, args.length + 1);
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const startArgIdx = argIdx;
+    for (let i = 0; i < format.length; i++) {
+      const ch = format[i];
+      if (ch === "\\" && i + 1 < format.length) {
+        const next = format[++i];
+        if (next === "n") out += "\n";
+        else if (next === "r") out += "\r";
+        else if (next === "t") out += "\t";
+        else if (next === "\\") out += "\\";
+        else if (next === '"') out += '"';
+        else if (next === "'") out += "'";
+        else out += "\\" + next;
+        continue;
+      }
+      if (ch === "%" && i + 1 < format.length) {
+        const spec = format[++i];
+        if (spec === "%") {
+          out += "%";
+        } else if (spec === "s") {
+          out += argIdx < args.length ? args[argIdx++] : "";
+        } else if (spec === "b") {
+          out +=
+            argIdx < args.length ? decodePrintfEscapes(args[argIdx++]) : "";
+        } else if (spec === "d" || spec === "i" || spec === "u") {
+          const val = argIdx < args.length ? Number(args[argIdx++]) : 0;
+          out += String(Number.isFinite(val) ? Math.trunc(val) : 0);
+        } else {
+          out += "%" + spec;
+        }
+        continue;
+      }
+      out += ch;
+    }
+    if (argIdx >= args.length || argIdx === startArgIdx) {
+      break;
+    }
+  }
+  return out;
+}
+
+function inspectSegments(
+  segments,
+  initialCwd,
+  root,
+  depth = 0,
+  { hadMutation = false, gitAdds = [] } = {},
+) {
   const commits = [];
   let stampWriteFound = false;
-  if (depth > 3) return { commits, stampWriteFound };
+  let hasNonBenign = false;
+  if (depth > 3) {
+    return { commits, stampWriteFound, hasNonBenign: true };
+  }
 
   let currentCwd = initialCwd;
-  let sawGitAdd = false;
+  let sawMutatingBeforeCommit = hadMutation;
+  const precedingGitAdds = [...gitAdds];
 
   for (let segIdx = 0; segIdx < segments.length; segIdx++) {
     const seg = segments[segIdx];
@@ -729,23 +872,36 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
       }
     }
 
+    const segMutatesViaRedirect = hasMutatingRedirect(seg);
+
     for (const nested of seg.nestedCommands ?? []) {
       const sub = inspectSegments(
         parseShellSegments(nested),
         currentCwd,
         root,
         depth + 1,
+        { hadMutation: sawMutatingBeforeCommit, gitAdds: precedingGitAdds },
       );
       if (sub.stampWriteFound) stampWriteFound = true;
+      if (sub.hasNonBenign) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
       commits.push(...sub.commits);
     }
 
     const tokens = seg.tokens ?? [];
     const cmdIdx = stripCommandPrefixes(tokens);
-    if (cmdIdx >= tokens.length) continue;
+    if (cmdIdx >= tokens.length) {
+      if (segMutatesViaRedirect) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
+      continue;
+    }
 
     const cmdToken = tokens[cmdIdx];
-    const cmdBase = binaryName(cmdToken);
+    const cmdBase = binaryName(cmdToken).replace(/\.exe$/, "");
 
     if (cmdBase === "cd") {
       let targetIdx = cmdIdx + 1;
@@ -760,6 +916,10 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
       const dir = tokens[targetIdx];
       if (dir && dir !== "-" && !dir.startsWith("$") && !dir.startsWith("~")) {
         currentCwd = resolve(currentCwd, dir);
+      }
+      if (segMutatesViaRedirect) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
       }
       continue;
     }
@@ -781,23 +941,49 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
     }
 
     if (isShellBinary(cmdToken)) {
+      const isPowerShell = cmdBase === "pwsh" || cmdBase === "powershell";
+      let foundWrappedCommand = false;
       for (let j = cmdIdx + 1; j < tokens.length - 1; j++) {
-        if (/^-[a-zA-Z]*c$/.test(tokens[j])) {
+        const flagMatch = isPowerShell
+          ? /^-(?:c|command)$/i.test(tokens[j])
+          : /^-[a-zA-Z]*c$/.test(tokens[j]);
+        if (flagMatch) {
+          foundWrappedCommand = true;
           const sub = inspectSegments(
             parseShellSegments(tokens[j + 1]),
             currentCwd,
             root,
             depth + 1,
+            { hadMutation: sawMutatingBeforeCommit, gitAdds: precedingGitAdds },
           );
           if (sub.stampWriteFound) stampWriteFound = true;
+          if (sub.hasNonBenign || sub.commits.length === 0) {
+            sawMutatingBeforeCommit = true;
+            hasNonBenign = true;
+          }
           commits.push(...sub.commits);
           break;
         }
       }
+      if (!foundWrappedCommand || segMutatesViaRedirect) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
       continue;
     }
 
-    if (!isGitBinary(cmdToken)) continue;
+    if (!isGitBinary(cmdToken)) {
+      const isBenign =
+        !segMutatesViaRedirect &&
+        (BENIGN_PRE_COMMIT_COMMANDS.has(cmdBase) ||
+          getVerifyCheckNodeSubcommand(tokens, cmdIdx) === "status");
+      if (!isBenign) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
+      continue;
+    }
+
     let idx = cmdIdx + 1;
 
     let gitCwd = null;
@@ -829,26 +1015,74 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
       idx++;
     }
 
-    if (idx >= tokens.length) continue;
-    const subcommand = tokens[idx];
-    if (subcommand === "add" || subcommand === "stage") {
-      sawGitAdd = true;
+    if (idx >= tokens.length) {
+      if (segMutatesViaRedirect) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
       continue;
     }
-    if (subcommand !== "commit") continue;
+    const subcommand = tokens[idx];
+    if (subcommand === "add" || subcommand === "stage") {
+      if (segMutatesViaRedirect) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
+      precedingGitAdds.push({
+        effectiveCwd: currentCwd,
+        gitCwd,
+        args: tokens.slice(idx + 1),
+      });
+      continue;
+    }
+    if (subcommand === "status") {
+      if (segMutatesViaRedirect) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
+      continue;
+    }
+    if (subcommand === "diff") {
+      const diffArgs = tokens.slice(idx + 1);
+      const writesOutput = diffArgs.some(
+        (a) => a === "--output" || a.startsWith("--output="),
+      );
+      if (segMutatesViaRedirect || writesOutput) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
+      continue;
+    }
+    if (subcommand !== "commit") {
+      sawMutatingBeforeCommit = true;
+      hasNonBenign = true;
+      continue;
+    }
     idx++;
 
     let hasNoVerify = false;
+    let isDryRun = false;
     let all = false;
+    let include = false;
     let amend = false;
     let noEdit = false;
+    let hasPathspecFromFile = false;
     const messages = [];
     const trailers = [];
+    const pathspecs = [];
     let messageFile = null;
 
     while (idx < tokens.length) {
       const arg = tokens[idx];
-      if (arg === "--") break;
+      if (arg === "--") {
+        pathspecs.push(...tokens.slice(idx + 1));
+        break;
+      }
+      if (arg === "--dry-run") {
+        isDryRun = true;
+        idx++;
+        continue;
+      }
       if (/^--no-ver(?:i(?:f(?:y)?)?)?$/.test(arg)) {
         hasNoVerify = true;
         idx++;
@@ -859,6 +1093,11 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
         idx++;
         continue;
       }
+      if (arg === "--include") {
+        include = true;
+        idx++;
+        continue;
+      }
       if (arg === "--amend") {
         amend = true;
         idx++;
@@ -866,6 +1105,16 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
       }
       if (arg === "--no-edit") {
         noEdit = true;
+        idx++;
+        continue;
+      }
+      if (arg === "--pathspec-from-file") {
+        hasPathspecFromFile = true;
+        idx += idx + 1 < tokens.length ? 2 : 1;
+        continue;
+      }
+      if (arg.startsWith("--pathspec-from-file=")) {
+        hasPathspecFromFile = true;
         idx++;
         continue;
       }
@@ -911,7 +1160,15 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
         idx++;
         continue;
       }
-      if (arg.startsWith("-") && !arg.startsWith("--") && arg.length > 1) {
+      if (GIT_COMMIT_VALUE_LONG_FLAGS.has(arg)) {
+        idx += idx + 1 < tokens.length ? 2 : 1;
+        continue;
+      }
+      if (arg.startsWith("--")) {
+        idx++;
+        continue;
+      }
+      if (arg.startsWith("-") && arg.length > 1) {
         const cluster = arg.slice(1);
         for (let k = 0; k < cluster.length; k++) {
           const flag = cluster[k];
@@ -919,6 +1176,8 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
             hasNoVerify = true;
           } else if (flag === "a") {
             all = true;
+          } else if (flag === "i") {
+            include = true;
           } else if (flag === "m") {
             const rest = cluster.slice(k + 1);
             if (rest.length > 0) {
@@ -940,15 +1199,24 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
               idx++;
             }
             break;
-          } else if (flag === "u") {
-            // In Git, -u (--untracked-files[=<mode>]) only accepts a stuck mode, never a separate argument.
+          } else if (flag === "u" || flag === "S") {
+            // In Git, -u and -S only accept a stuck argument, never a separate token.
             break;
           }
         }
         idx++;
         continue;
       }
+      pathspecs.push(arg);
       idx++;
+    }
+
+    if (isDryRun) {
+      if (segMutatesViaRedirect) {
+        sawMutatingBeforeCommit = true;
+        hasNonBenign = true;
+      }
+      continue;
     }
 
     let pipedStdin = null;
@@ -958,12 +1226,25 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
       (segments[segIdx - 1].tokens?.length ?? 0) >= 2
     ) {
       const prev = segments[segIdx - 1].tokens;
-      const prevBin = binaryName(prev[0]);
+      const prevCmdIdx = stripCommandPrefixes(prev);
+      const prevBin =
+        prevCmdIdx < prev.length
+          ? binaryName(prev[prevCmdIdx]).replace(/\.exe$/, "")
+          : "";
       if (prevBin === "echo") {
-        const echoArgs = prev.slice(1).filter((a) => a !== "-n" && a !== "-e");
+        const echoArgs = prev
+          .slice(prevCmdIdx + 1)
+          .filter((a) => a !== "-n" && a !== "-e");
         pipedStdin = echoArgs.join(" ");
-      } else if (prevBin === "printf" && prev.length >= 2) {
-        pipedStdin = prev[1].replaceAll("\\n", "\n").replaceAll("\\t", "\t");
+      } else if (prevBin === "printf") {
+        const printfTokens = prev.slice(prevCmdIdx + 1);
+        const start = printfTokens[0] === "--" ? 1 : 0;
+        if (start < printfTokens.length) {
+          pipedStdin = formatPrintf(
+            printfTokens[start],
+            printfTokens.slice(start + 1),
+          );
+        }
       }
     }
 
@@ -972,7 +1253,11 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
       gitCwd,
       hasNoVerify,
       all,
-      precededByGitAdd: sawGitAdd,
+      include,
+      pathspecs,
+      hasPathspecFromFile,
+      precededByMutation: sawMutatingBeforeCommit,
+      precedingGitAdds: [...precedingGitAdds],
       amend,
       noEdit,
       messages,
@@ -982,7 +1267,7 @@ function inspectSegments(segments, initialCwd, root, depth = 0) {
     });
   }
 
-  return { commits, stampWriteFound };
+  return { commits, stampWriteFound, hasNonBenign };
 }
 
 function resolveCommitMessage(commit, commitRoot) {
@@ -1018,20 +1303,26 @@ function resolveCommitMessage(commit, commitRoot) {
   const trailerLines = commit.trailers.map((t) => {
     const eq = t.indexOf("=");
     const colon = t.indexOf(":");
-    if (colon === -1 && eq > 0) {
-      return `${t.slice(0, eq).trim()}: ${t.slice(eq + 1).trim()}`;
+    let sep = -1;
+    if (eq > 0 && (colon === -1 || eq < colon)) {
+      sep = eq;
+    } else if (colon > 0) {
+      sep = colon;
+    }
+    if (sep > 0) {
+      return `${t.slice(0, sep).trim()}: ${t.slice(sep + 1).trim()}`;
     }
     return t.trim();
   });
   const paragraphs = trimmed.split(/\n[ \t]*\n+/);
   const lastPara = paragraphs[paragraphs.length - 1] ?? "";
+  const lastLines = lastPara.split("\n").filter((l) => l.trim().length > 0);
   const lastIsTrailerBlock =
-    lastPara.length > 0 &&
-    lastPara
-      .split("\n")
-      .every(
-        (line) => /^[A-Za-z0-9-]+:\s*.*$/.test(line) || /^[ \t]+\S/.test(line),
-      );
+    lastLines.length > 0 &&
+    /^[A-Za-z0-9-]+:\s*.*$/.test(lastLines[0]) &&
+    lastLines.every(
+      (line) => /^[A-Za-z0-9-]+:\s*.*$/.test(line) || /^[ \t]+\S/.test(line),
+    );
   return lastIsTrailerBlock
     ? `${trimmed}\n${trailerLines.join("\n")}`
     : `${trimmed}\n\n${trailerLines.join("\n")}`;
@@ -1039,55 +1330,155 @@ function resolveCommitMessage(commit, commitRoot) {
 
 function hasFinalVerifiedByTrailer(message, expectedTrailer) {
   if (typeof message !== "string") return false;
-  const trimmed = message.replaceAll("\r\n", "\n").trim();
-  if (!trimmed) return false;
-  const paragraphs = trimmed.split(/\n[ \t]*\n+/);
+  const normalized = message.replaceAll("\r\n", "\n");
+  const stripped = normalized
+    .replace(/^(?:[ \t]*\n)+/, "")
+    .replace(/(?:\n[ \t]*)+$/, "");
+  if (!stripped.trim()) return false;
+  const paragraphs = stripped.split(/\n[ \t]*\n+/);
   const finalParagraph = paragraphs[paragraphs.length - 1];
   const lines = finalParagraph.split("\n").filter((l) => l.trim().length > 0);
   if (lines.length === 0) return false;
+  if (!/^[A-Za-z0-9-]+:\s*.*$/.test(lines[0])) return false;
   const allValidTrailers = lines.every(
     (line) => /^[A-Za-z0-9-]+:\s*.*$/.test(line) || /^[ \t]+\S/.test(line),
   );
   if (!allValidTrailers) return false;
-  return lines.some((line) => line.trim() === expectedTrailer);
+  return lines.some((line) => line.trimEnd() === expectedTrailer);
 }
 
-function findStaleStagedFiles(commitRoot) {
-  let stagedOut = "";
-  let unstagedOut = "";
+function isInteractiveGitAdd(args) {
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (
+      arg === "-p" ||
+      arg === "--patch" ||
+      arg === "-i" ||
+      arg === "--interactive" ||
+      arg === "-e" ||
+      arg === "--edit"
+    ) {
+      return true;
+    }
+    if (arg.startsWith("-") && !arg.startsWith("--") && arg.length > 1) {
+      if (/[pie]/.test(arg.slice(1))) return true;
+    }
+  }
+  return false;
+}
+
+function hasHeadCommit(commitRoot) {
   try {
-    stagedOut = git(commitRoot, [
-      "diff",
-      "--cached",
-      "--no-renames",
-      "-z",
-      "--name-only",
-    ]);
-    unstagedOut = git(commitRoot, [
-      "diff",
-      "--no-renames",
-      "-z",
-      "--name-only",
-    ]);
+    git(commitRoot, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
+    return true;
   } catch {
-    return [];
+    return false;
   }
-  const staged = new Set(
-    stagedOut
-      .split("\0")
-      .filter(Boolean)
-      .map((p) => p.replaceAll("\\", "/")),
-  );
-  const stale = [];
-  for (const entry of unstagedOut.split("\0")) {
-    if (!entry) continue;
-    const norm = entry.replaceAll("\\", "/");
-    if (staged.has(norm)) stale.push(norm);
-  }
-  return stale;
 }
 
-function extractShellCommandInput(host, toolArgs) {
+function verifyCommittedTreeMatchesStamp(
+  commit,
+  commitRoot,
+  commitTargetDir,
+  expectedFp12,
+) {
+  if (commit.hasPathspecFromFile) {
+    return `git commit --pathspec-from-file cannot be verified against live tree fp:${expectedFp12}; stage verified changes with git add and commit without --pathspec-from-file.`;
+  }
+
+  for (const addOp of commit.precedingGitAdds) {
+    if (isInteractiveGitAdd(addOp.args)) {
+      return "Interactive git add cannot be verified in the same shell call as git commit; stage changes first, verify, then commit.";
+    }
+  }
+
+  const tmpDir = mkdtempSync(join(tmpdir(), "console-verify-idx-"));
+  try {
+    const indexPathRaw = git(commitRoot, [
+      "rev-parse",
+      "--git-path",
+      "index",
+    ]).replace(/\r?\n$/, "");
+    const realIndexPath = resolve(commitRoot, indexPathRaw);
+    const objectsPathRaw = git(commitRoot, [
+      "rev-parse",
+      "--git-path",
+      "objects",
+    ]).replace(/\r?\n$/, "");
+    const realObjectsPath = resolve(commitRoot, objectsPathRaw);
+
+    const tmpIndex = join(tmpDir, "index");
+    const tmpObjects = join(tmpDir, "objects");
+    mkdirSync(tmpObjects, { recursive: true });
+
+    const realIndexStat = statNoThrow(realIndexPath);
+    if (realIndexStat?.isFile()) {
+      copyFileSync(realIndexPath, tmpIndex);
+      utimesSync(tmpIndex, realIndexStat.atime, realIndexStat.mtime);
+    }
+
+    const shadowEnv = {
+      GIT_INDEX_FILE: tmpIndex,
+      GIT_OBJECT_DIRECTORY: tmpObjects,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: realObjectsPath,
+    };
+
+    for (const addOp of commit.precedingGitAdds) {
+      const addTargetDir = addOp.gitCwd
+        ? resolve(addOp.effectiveCwd, addOp.gitCwd)
+        : addOp.effectiveCwd;
+      let addRoot = null;
+      try {
+        addRoot = resolveRepoRoot(addTargetDir);
+      } catch {
+        addRoot = null;
+      }
+      if (addRoot !== commitRoot) continue;
+      git(addTargetDir, ["add", ...addOp.args], { env: shadowEnv });
+    }
+
+    if (commit.pathspecs.length > 0) {
+      if (commit.all) {
+        return `git commit -a with explicit pathspecs cannot be verified against fp:${expectedFp12}.`;
+      }
+      const matchedRaw = git(
+        commitTargetDir,
+        ["ls-files", "-z", "--", ...commit.pathspecs],
+        { env: shadowEnv },
+      );
+      const matchedPaths = matchedRaw
+        .split("\0")
+        .filter(Boolean)
+        .map((p) => p.replaceAll("\\", "/"));
+
+      if (!commit.include) {
+        rmSync(tmpIndex, { force: true });
+        if (hasHeadCommit(commitRoot)) {
+          git(commitRoot, ["read-tree", "HEAD"], { env: shadowEnv });
+        }
+      }
+      if (matchedPaths.length > 0) {
+        git(commitRoot, ["add", "-A", "--", ...matchedPaths], {
+          env: shadowEnv,
+        });
+      }
+    } else if (commit.all) {
+      git(commitRoot, ["add", "-u"], { env: shadowEnv });
+    }
+
+    const indexFp12 = computeIndexFingerprint(commitRoot, tmpIndex, shadowEnv);
+    if (indexFp12 !== expectedFp12) {
+      return `Committed tree (fp:${indexFp12}) differs from verified working tree (fp:${expectedFp12}) due to unstaged edits, stale index, or untracked non-ignored files. Stage all verified changes before committing.`;
+    }
+    return null;
+  } catch (error) {
+    return `Could not verify staged commit tree against fp:${expectedFp12} (${error.message}). Stage all verified changes and retry.`;
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function extractShellCommandInput(host, toolName, toolArgs) {
   if (!toolArgs || typeof toolArgs !== "object") return null;
   if (host === "antigravity") {
     if (typeof toolArgs.CommandLine === "string") return toolArgs.CommandLine;
@@ -1095,6 +1486,10 @@ function extractShellCommandInput(host, toolArgs) {
       return toolArgs.command;
     if (typeof toolArgs.cmd === "string") return toolArgs.cmd;
     return null;
+  }
+  if (toolName === "Bash" || toolName === "PowerShell") {
+    if (typeof toolArgs.command === "string" || Array.isArray(toolArgs.command))
+      return toolArgs.command;
   }
   if (typeof toolArgs.command === "string" || Array.isArray(toolArgs.command)) {
     return toolArgs.command;
@@ -1159,7 +1554,7 @@ function main() {
     }
   }
 
-  const commandInput = extractShellCommandInput(host, toolArgs);
+  const commandInput = extractShellCommandInput(host, toolName, toolArgs);
   if (commandInput === null) {
     respondAllow(host);
     return;
@@ -1230,13 +1625,21 @@ function main() {
       continue;
     }
 
-    if (!commit.precededByGitAdd && !commit.all) {
-      const stale = findStaleStagedFiles(commitRoot);
-      if (stale.length > 0) {
-        violations.push(
-          `Staged file(s) also have unstaged working-tree edits (${stale.join(", ")}); git commit would record a stale index instead of verified fp:${status.fp12}. Stage verified changes before committing.`,
-        );
-      }
+    if (commit.precededByMutation) {
+      violations.push(
+        "Do not mutate files in the same shell call as git commit; run verify after edits, then stage and commit.",
+      );
+      continue;
+    }
+
+    const treeMismatch = verifyCommittedTreeMatchesStamp(
+      commit,
+      commitRoot,
+      commitTargetDir,
+      status.fp12,
+    );
+    if (treeMismatch) {
+      violations.push(treeMismatch);
     }
 
     const expectedTrailer = `Verified-by: ${status.verifiedBy}`;
