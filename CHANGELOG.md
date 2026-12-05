@@ -6,12 +6,11 @@ format. This file holds the **cycle in progress**; released cycles are filed und
 
 ## [Unreleased]
 
-### Changed
-
-- Project agent harness moved from `harness/` to `.harness/`, added the `verify` skill and renamed `review-branch` to `review`, and enabled cross-host `PreToolUse` and `Stop` verification gates with `.verify/` evidence stamps and `Verified-by:` commit trailers across Claude Code, Codex and Antigravity.
+Nothing yet.
 
 ## Released
 
+- [0.11.0](docs/changelog/0.11.0.md) — 2026-12-05 · [compare](https://github.com/OpenSDLC-Dev/managed-agent-console/compare/v0.10.0...v0.11.0)
 - [0.10.0](docs/changelog/0.10.0.md) — 2026-12-02 · [compare](https://github.com/OpenSDLC-Dev/managed-agent-console/compare/v0.9.1...v0.10.0)
 - [0.9.1](docs/changelog/0.9.1.md) — 2026-11-19 · [compare](https://github.com/OpenSDLC-Dev/managed-agent-console/compare/v0.9.0...v0.9.1)
 - [0.9.0](docs/changelog/0.9.0.md) — 2026-11-18 · [compare](https://github.com/OpenSDLC-Dev/managed-agent-console/compare/v0.8.2...v0.9.0)
@@ -26,4 +25,4 @@ format. This file holds the **cycle in progress**; released cycles are filed und
 - [0.2.0](docs/changelog/0.2.0.md) — 2026-08-08 · [compare](https://github.com/OpenSDLC-Dev/managed-agent-console/compare/v0.1.0...v0.2.0)
 - [0.1.0](docs/changelog/0.1.0.md) — 2026-08-07 · [tag](https://github.com/OpenSDLC-Dev/managed-agent-console/releases/tag/v0.1.0)
 
-[Unreleased]: https://github.com/OpenSDLC-Dev/managed-agent-console/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/OpenSDLC-Dev/managed-agent-console/compare/v0.11.0...HEAD
