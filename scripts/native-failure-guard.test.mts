@@ -20,10 +20,10 @@ function fixture() {
 
 it("native failure guard refuses an unverified version or missing serialization hook", () => {
   const { info, serialized } = fixture();
-  for (const unverified of ["1.65.0", "1.65.1", "1.65.3"]) {
+  for (const unverified of ["1.65.0", "1.65.1", "1.65.2", "1.65.3", "1.66.1"]) {
     expect(() =>
       protectFailureDiagnostics(info as unknown as TestInfo, unverified),
-    ).toThrow("verified Playwright 1.65.2");
+    ).toThrow("verified Playwright 1.66.0");
   }
   for (const name of ["_addStep", "_failWithError"]) {
     expect(() =>
@@ -31,7 +31,7 @@ it("native failure guard refuses an unverified version or missing serialization 
         { ...info, [name]: undefined } as unknown as TestInfo,
         version,
       ),
-    ).toThrow("verified Playwright 1.65.2");
+    ).toThrow("verified Playwright 1.66.0");
   }
   expect(serialized).toEqual([]);
 });
@@ -52,6 +52,10 @@ it.each([
     });
     const step = info._addStep({ title: "ordinary step" }, undefined);
     step.complete({ softError: failure });
+    // Check before _failWithError sees the same object through the aggregate.
+    expect(failure.matcherResult.ariaSnapshot).toBe(
+      `heading: ordinary detail\ntext: [REDACTED issued ${label} key]`,
+    );
     info._failWithError(
       new AggregateError([failure], `ordinary aggregate ${marker}`, {
         cause: failure,
@@ -62,9 +66,6 @@ it.each([
     expect(text.includes(marker)).toBe(false);
     expect(failure.message).toBe(
       `ordinary detail [REDACTED issued ${label} key]`,
-    );
-    expect(failure.matcherResult.ariaSnapshot).toContain(
-      "heading: ordinary detail",
     );
     expect(serialized).toHaveLength(3);
   },
