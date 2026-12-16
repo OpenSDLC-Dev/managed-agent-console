@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
 import type { TestInfo } from "@playwright/test";
+import { version } from "@playwright/test/package.json";
 import { protectFailureDiagnostics } from "../test/native/failure-guard";
 
 function fixture() {
@@ -19,16 +20,18 @@ function fixture() {
 
 it("native failure guard refuses an unverified version or missing serialization hook", () => {
   const { info, serialized } = fixture();
-  expect(() =>
-    protectFailureDiagnostics(info as unknown as TestInfo, "1.65.0"),
-  ).toThrow("verified Playwright 1.65.1");
+  for (const unverified of ["1.65.0", "1.65.1", "1.65.3"]) {
+    expect(() =>
+      protectFailureDiagnostics(info as unknown as TestInfo, unverified),
+    ).toThrow("verified Playwright 1.65.2");
+  }
   for (const name of ["_addStep", "_failWithError"]) {
     expect(() =>
       protectFailureDiagnostics(
         { ...info, [name]: undefined } as unknown as TestInfo,
-        "1.65.1",
+        version,
       ),
-    ).toThrow("verified Playwright 1.65.1");
+    ).toThrow("verified Playwright 1.65.2");
   }
   expect(serialized).toEqual([]);
 });
@@ -40,7 +43,7 @@ it.each([
   "native failure guard protects %s soft, aggregate and non-Error diagnostics before serialization",
   (prefix, label) => {
     const { info, serialized } = fixture();
-    protectFailureDiagnostics(info as unknown as TestInfo, "1.65.1");
+    protectFailureDiagnostics(info as unknown as TestInfo, version);
     const marker = ["sk", "map", prefix, "synthetic"].join("-");
     const failure = Object.assign(new Error(`ordinary detail ${marker}`), {
       matcherResult: {
@@ -74,7 +77,7 @@ it("native failure guard refuses an incompatible step before completion", () => 
     void _parent;
     return { complete: undefined } as never;
   };
-  protectFailureDiagnostics(info as unknown as TestInfo, "1.65.1");
+  protectFailureDiagnostics(info as unknown as TestInfo, version);
   expect(() => info._addStep({ title: "ordinary step" }, undefined)).toThrow(
     "cannot protect this Playwright step",
   );
