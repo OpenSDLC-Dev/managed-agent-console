@@ -6,7 +6,7 @@ import type { TestInfo } from "@playwright/test";
 // controls only the separate page snapshot. No public matcher redaction hook
 // exists at this pin. Keep this narrow seam pinned and fail before browser use
 // if its shape changes; failure-artifacts.test.mjs exercises the real writer.
-export const verifiedPlaywrightVersion = "1.65.2";
+export const verifiedPlaywrightVersion = "1.66.0";
 
 type Failure = { error?: unknown; softError?: unknown };
 type Step = { complete: (result: Failure) => void };

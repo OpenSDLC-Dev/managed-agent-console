@@ -46,7 +46,10 @@ it("keeps live failures and step diagnostics readable with synthetic credentials
     )
     .complete({ error: failure });
   info._failWithError(
-    new Error(`Fixture send: ${JSON.stringify(password)} ${configuredKey}`),
+    Object.assign(
+      new Error(`Fixture send: ${JSON.stringify(password)} ${configuredKey}`),
+      { matcherResult: { ariaSnapshot: `Fixture send as ${login}` } },
+    ),
   );
 
   const diagnostics = messages
@@ -69,6 +72,7 @@ it("keeps live failures and step diagnostics readable with synthetic credentials
   ])
     expect(diagnostics.includes(value)).toBe(false);
   expect(diagnostics).toContain("Fill [REDACTED]");
+  expect(diagnostics).toContain("Fixture send as [REDACTED]");
   expect(diagnostics).toContain("Fixture login");
   expect(diagnostics).toContain("HTTP 502");
 });
