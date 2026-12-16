@@ -1,11 +1,13 @@
 import { inspect } from "node:util";
 import type { TestInfo } from "@playwright/test";
 
-// Playwright 1.65.1 serializes matcherResult.ariaSnapshot in BOTH step.complete
+// Playwright serializes matcherResult.ariaSnapshot in BOTH step.complete
 // and _failWithError, before reporter IPC and error-context.md. NO_COPY_PROMPT
 // controls only the separate page snapshot. No public matcher redaction hook
 // exists at this pin. Keep this narrow seam pinned and fail before browser use
 // if its shape changes; failure-artifacts.test.mjs exercises the real writer.
+export const verifiedPlaywrightVersion = "1.65.2";
+
 type Failure = { error?: unknown; softError?: unknown };
 type Step = { complete: (result: Failure) => void };
 type NativeTestInfo = TestInfo & {
@@ -23,16 +25,10 @@ export const redactIssuedKeys = (text: string) =>
   );
 
 export function protectFailureDiagnostics(info: TestInfo, version: string) {
-  if (version !== "1.65.1")
-    throw new Error(
-      "Native failure guard requires the verified Playwright 1.65.1 error hooks",
-    );
-  guardFailureSerialization(
-    info,
-    redactIssuedKeys,
-    false,
-    "Native failure guard requires the verified Playwright 1.65.1 error hooks",
-  );
+  const incompatibleMessage = `Native failure guard requires the verified Playwright ${verifiedPlaywrightVersion} error hooks`;
+  if (version !== verifiedPlaywrightVersion)
+    throw new Error(incompatibleMessage);
+  guardFailureSerialization(info, redactIssuedKeys, false, incompatibleMessage);
 }
 
 const guarded = new WeakSet<TestInfo>();

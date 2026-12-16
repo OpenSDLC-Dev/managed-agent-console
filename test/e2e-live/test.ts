@@ -3,6 +3,7 @@ import { version } from "@playwright/test/package.json";
 import {
   guardFailureSerialization,
   redactIssuedKeys,
+  verifiedPlaywrightVersion,
 } from "../native/failure-guard";
 import { resolveLiveEnv } from "./env";
 export { expect } from "@playwright/test";
@@ -45,11 +46,11 @@ export const test = base.extend<{ liveFailureGuard: void }>({
           "Live tests require automatic page captures to be disabled",
         );
 
-      // Playwright 1.65.1 sends step data and matcher aria snapshots through
+      // Playwright sends step data and matcher aria snapshots through
       // worker IPC. Sanitize before serialization and before error-context.md.
-      const incompatibleMessage =
-        "Live failure guard requires the verified Playwright 1.65.1 error hooks";
-      if (version !== "1.65.1") throw new Error(incompatibleMessage);
+      const incompatibleMessage = `Live failure guard requires the verified Playwright ${verifiedPlaywrightVersion} error hooks`;
+      if (version !== verifiedPlaywrightVersion)
+        throw new Error(incompatibleMessage);
       const { apiKey, loginName, loginPassword } = resolveLiveEnv();
       guardFailureSerialization(
         info,
